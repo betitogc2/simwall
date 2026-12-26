@@ -64,17 +64,51 @@ class SimInspector(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     private fun readPhoneNumberSafely(info: SubscriptionInfo): String? {
-        return try {
+        // 1. Official SubscriptionManager.getPhoneNumber (API 33+) or SubscriptionInfo.number (API 29-32)
+        try {
             val num = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 subscriptionManager.getPhoneNumber(info.subscriptionId)
             } else {
                 @Suppress("DEPRECATION")
                 info.number
             }
-            num?.takeIf { it.isNotBlank() }
+            if (!num.isNullOrBlank()) return num.trim()
         } catch (_: Exception) {
-            null
+            // Continue with fallbacks
         }
+
+        // 2. Per-subscription TelephonyManager.line1Number (often populated on Samsung / OEM builds)
+        try {
+            @Suppress("DEPRECATION")
+            val line1 = telephonyManager.createForSubscriptionId(info.subscriptionId).line1Number
+            if (!line1.isNullOrBlank()) return line1.trim()
+        } catch (_: Exception) {
+            // Continue with TelecomManager fallback
+        }
+
+        // 3. TelecomManager PhoneAccount address matched by subscriptionId (API 30+)
+        try {
+            val handles = telecomManager.callCapablePhoneAccounts
+            for (handle in handles) {
+                val matchedSubId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    try {
+                        telephonyManager.getSubscriptionId(handle)
+                    } catch (_: Exception) {
+                        SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                    }
+                } else {
+                    SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                }
+                if (matchedSubId == info.subscriptionId || handle.id == info.subscriptionId.toString()) {
+                    val addr = telecomManager.getPhoneAccount(handle)?.address?.schemeSpecificPart
+                    if (!addr.isNullOrBlank()) return addr.trim()
+                }
+            }
+        } catch (_: Exception) {
+            // Ignore
+        }
+
+        return null
     }
 
     /**

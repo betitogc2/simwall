@@ -1,13 +1,13 @@
-# SimWall — Filtro de Llamadas Dual-SIM y eSIM
+# SimWall — Filtro de Llamadas Multi-SIM y eSIM
 
-Aplicación nativa de Android (**Kotlin + Jetpack Compose / Material 3**) diseñada para aplicar reglas de bloqueo **independientes por línea** en teléfonos Dual-SIM (SIM física + eSIM).
+Aplicación nativa de Android (**Kotlin + Jetpack Compose / Material 3**) diseñada para aplicar reglas de bloqueo **independientes por línea** en teléfonos Multi-SIM (SIM física y una o varias eSIMs).
 
 > **Creada por `betitogc2` • Desarrollada con IA**
 
 ## Descargar última versión (APK)
 
-- **Descarga directa (`v1.2.0`):** **[Descargar `SimWall-v1.2.0-release.apk`](https://github.com/betitogc2/simwall/raw/main/releases/SimWall-v1.2.0-release.apk)**
-- **Notas de la versión:** [GitHub Releases (`v1.2.0`)](https://github.com/betitogc2/simwall/releases/latest)
+- **Descarga directa (`v1.2.1`):** **[Descargar `SimWall-v1.2.1-release.apk`](https://github.com/betitogc2/simwall/raw/main/releases/SimWall-v1.2.1-release.apk)**
+- **Notas de la versión:** [GitHub Releases (`v1.2.1`)](https://github.com/betitogc2/simwall/releases/latest)
 
 ## Características principales
 

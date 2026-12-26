@@ -127,7 +127,7 @@ fun TestRulesDialog(
                         DiagnosticRow("Rol de filtro de llamadas", hasCallScreeningRole)
                         DiagnosticRow("Permisos de teléfono y agenda", hasRequiredPermissions)
                         DiagnosticRow("Batería sin restricciones", isIgnoringBatteryOptimizations)
-                        DiagnosticRow("Monitor Dual-SIM activo", isMonitorRunning)
+                        DiagnosticRow("Monitor Multi-SIM activo", isMonitorRunning)
                     }
                 }
 

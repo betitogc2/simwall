@@ -181,6 +181,7 @@ class MainActivity : ComponentActivity() {
 
     private fun corePermissions(): List<String> = listOf(
         Manifest.permission.READ_PHONE_STATE,
+        Manifest.permission.READ_PHONE_NUMBERS,
         Manifest.permission.READ_CONTACTS,
         Manifest.permission.ANSWER_PHONE_CALLS
     )

@@ -137,7 +137,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
                         simLabel = "SIM no identificada",
                         isEmbedded = null,
                         outcome = CallOutcome.ALLOWED,
-                        reason = "Permitida por seguridad (activa el Monitor Dual-SIM)",
+                        reason = "Permitida por seguridad (activa el Monitor Multi-SIM)",
                         detectionMethod = resolved.method
                     )
                 )

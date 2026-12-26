@@ -41,6 +41,14 @@ private data class ChangelogRelease(
 
 private val SimWallChangelog = listOf(
     ChangelogRelease(
+        version = "v1.2.1",
+        date = "26 dic 2026",
+        highlights = listOf(
+            "Lectura mejorada del número telefónico de cada SIM/eSIM con 3 fuentes de respaldo (SubscriptionManager, TelephonyManager y PhoneAccount) y solicitud automática de READ_PHONE_NUMBERS al actualizar.",
+            "Etiquetas actualizadas a Multi-SIM en toda la app para soportar con claridad equipos con 2, 3 o más líneas activas (SIM físicas y eSIMs)."
+        )
+    ),
+    ChangelogRelease(
         version = "v1.2.0",
         date = "26 dic 2026",
         highlights = listOf(
@@ -94,7 +102,7 @@ private val SimWallChangelog = listOf(
     )
 )
 
-const val SIMWALL_VERSION_LABEL = "v1.2.0"
+const val SIMWALL_VERSION_LABEL = "v1.2.1"
 const val SIMWALL_RELEASE_DATE = "26 dic 2026"
 
 @OptIn(ExperimentalMaterial3Api::class)

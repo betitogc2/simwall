@@ -569,7 +569,7 @@ class DualSimMonitorService : Service() {
         val finalReason = if (canAnswerCalls) {
             decision.reason
         } else {
-            "Falta permiso Contestar llamadas para colgar en modo Dual-SIM"
+            "Falta permiso Contestar llamadas para colgar en modo Multi-SIM"
         }
 
         app.repository.recordCall(
@@ -622,7 +622,7 @@ class DualSimMonitorService : Service() {
         }
 
         val diag = if (ringingCallbackSubIds.size > 1) {
-            "Ambas SIMs reportaron RINGING"
+            "Varias SIMs reportaron RINGING"
         } else {
             "Sin señal de slot"
         }
@@ -747,7 +747,7 @@ class DualSimMonitorService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_shield_notif)
-            .setContentTitle("SimWall Dual-SIM activo")
+            .setContentTitle("SimWall Multi-SIM activo")
             .setContentText(summary)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

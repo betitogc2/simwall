@@ -190,7 +190,7 @@ fun SimGuardScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Filtro por SIM física y eSIM",
+                            text = "Filtro Multi-SIM (SIM física y eSIM)",
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -466,7 +466,7 @@ private fun LinesTabContent(
                     actionContainerColor = colorScheme.error,
                     actionContentColor = colorScheme.onError,
                     title = "Protección de batería pendiente",
-                    message = "Android puede cerrar el Monitor Dual-SIM en segundo plano. Toca el botón y elige Batería → Sin restricciones para proteger tus líneas siempre.",
+                    message = "Android puede cerrar el Monitor Multi-SIM en segundo plano. Toca el botón y elige Batería → Sin restricciones para proteger tus líneas siempre.",
                     actionLabel = "Quitar restricción de batería",
                     onAction = onOpenBatterySettings
                 )
@@ -495,11 +495,11 @@ private fun LinesTabContent(
                 SettingSwitchRow(
                     icon = Icons.Rounded.SimCard,
                     iconTint = if (dualSimFallbackEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-                    title = "Monitor Dual-SIM en segundo plano",
+                    title = "Monitor Multi-SIM en segundo plano",
                     subtitle = if (isMonitorRunning) {
                         "Activo • Detecta SIM física y eSIM incluso si el sistema oculta el slot"
                     } else {
-                        "Recomendado en Dual-SIM y necesario para modo Anti-buzón"
+                        "Recomendado en Multi-SIM y necesario para modo Anti-buzón"
                     },
                     checked = dualSimFallbackEnabled,
                     checkedTrackColor = colorScheme.primary,
@@ -1230,7 +1230,7 @@ private fun ListsTabContent(
                         color = colorScheme.onSurface
                     )
                     Text(
-                        text = "Toca + para permitir o bloquear un número específico en una o ambas SIMs.",
+                        text = "Toca + para permitir o bloquear un número específico en una o varias líneas.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
