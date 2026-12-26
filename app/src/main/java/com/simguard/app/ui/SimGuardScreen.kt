@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryAlert
@@ -44,11 +45,13 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -123,6 +126,9 @@ fun SimGuardScreen(
     masterEnabled: Boolean,
     notifyOnBlocked: Boolean,
     dualSimFallbackEnabled: Boolean,
+    skipSystemCallLog: Boolean,
+    allowRecentDialed: Boolean,
+    allowRepeatedCalls: Boolean,
     isMonitorRunning: Boolean,
     hasCallScreeningRole: Boolean,
     hasRequiredPermissions: Boolean,
@@ -134,6 +140,9 @@ fun SimGuardScreen(
     onToggleMaster: (Boolean) -> Unit,
     onToggleNotifyOnBlocked: (Boolean) -> Unit,
     onToggleDualSimFallback: (Boolean) -> Unit,
+    onToggleSkipSystemCallLog: (Boolean) -> Unit,
+    onToggleAllowRecentDialed: (Boolean) -> Unit,
+    onToggleAllowRepeatedCalls: (Boolean) -> Unit,
     onUpdateSimRule: (SimRule) -> Unit,
     onAddNumberRule: (rawNumber: String, label: String, type: NumberRuleType, subId: Int?) -> Unit,
     onRemoveNumberRule: (String) -> Unit,
@@ -263,6 +272,9 @@ fun SimGuardScreen(
                     masterEnabled = masterEnabled,
                     notifyOnBlocked = notifyOnBlocked,
                     dualSimFallbackEnabled = dualSimFallbackEnabled,
+                    skipSystemCallLog = skipSystemCallLog,
+                    allowRecentDialed = allowRecentDialed,
+                    allowRepeatedCalls = allowRepeatedCalls,
                     isMonitorRunning = isMonitorRunning,
                     hasCallScreeningRole = hasCallScreeningRole,
                     hasRequiredPermissions = hasRequiredPermissions,
@@ -275,6 +287,9 @@ fun SimGuardScreen(
                     onToggleMaster = onToggleMaster,
                     onToggleNotifyOnBlocked = onToggleNotifyOnBlocked,
                     onToggleDualSimFallback = onToggleDualSimFallback,
+                    onToggleSkipSystemCallLog = onToggleSkipSystemCallLog,
+                    onToggleAllowRecentDialed = onToggleAllowRecentDialed,
+                    onToggleAllowRepeatedCalls = onToggleAllowRepeatedCalls,
                     onUpdateSimRule = onUpdateSimRule,
                     onOpenSimulator = { showTestDialog = true },
                     onOpenAbout = { showAboutSheet = true }
@@ -341,6 +356,9 @@ private fun LinesTabContent(
     masterEnabled: Boolean,
     notifyOnBlocked: Boolean,
     dualSimFallbackEnabled: Boolean,
+    skipSystemCallLog: Boolean,
+    allowRecentDialed: Boolean,
+    allowRepeatedCalls: Boolean,
     isMonitorRunning: Boolean,
     hasCallScreeningRole: Boolean,
     hasRequiredPermissions: Boolean,
@@ -353,6 +371,9 @@ private fun LinesTabContent(
     onToggleMaster: (Boolean) -> Unit,
     onToggleNotifyOnBlocked: (Boolean) -> Unit,
     onToggleDualSimFallback: (Boolean) -> Unit,
+    onToggleSkipSystemCallLog: (Boolean) -> Unit,
+    onToggleAllowRecentDialed: (Boolean) -> Unit,
+    onToggleAllowRepeatedCalls: (Boolean) -> Unit,
     onUpdateSimRule: (SimRule) -> Unit,
     onOpenSimulator: () -> Unit,
     onOpenAbout: () -> Unit
@@ -502,6 +523,22 @@ private fun LinesTabContent(
                     onCheckedChange = onToggleNotifyOnBlocked
                 )
 
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = colorScheme.outlineVariant
+                )
+
+                SettingSwitchRow(
+                    icon = Icons.Rounded.VisibilityOff,
+                    iconTint = if (skipSystemCallLog) colorScheme.primary else colorScheme.onSurfaceVariant,
+                    title = "Ocultar bloqueadas en app Teléfono",
+                    subtitle = "Mantiene limpio Recientes (siguen visibles en el Historial de SimWall)",
+                    checked = skipSystemCallLog,
+                    checkedTrackColor = colorScheme.primary,
+                    checkedThumbColor = colorScheme.onPrimary,
+                    onCheckedChange = onToggleSkipSystemCallLog
+                )
+
                 Spacer(modifier = Modifier.height(14.dp))
 
                 val testInteraction = remember { MutableInteractionSource() }
@@ -601,6 +638,56 @@ private fun LinesTabContent(
                     rule = rule,
                     reducedMotion = reducedMotion,
                     onRuleChange = onUpdateSimRule
+                )
+            }
+        }
+
+        // Smart exceptions card (applies to CONTACTS_ONLY lines + always-on Emergency note)
+        item(key = "smart_exceptions", contentType = "settings_card") {
+            SectionCard {
+                Text(
+                    text = "Excepciones inteligentes (Solo agenda)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                SettingSwitchRow(
+                    icon = Icons.AutoMirrored.Rounded.CallMade,
+                    iconTint = if (allowRecentDialed) semantic.success else colorScheme.onSurfaceVariant,
+                    title = "Permitir si yo le marqué antes",
+                    subtitle = "Deja pasar devoluciones de números a los que llamaste en los últimos 7 días",
+                    checked = allowRecentDialed,
+                    checkedTrackColor = semantic.success,
+                    checkedThumbColor = semantic.onSuccess,
+                    onCheckedChange = onToggleAllowRecentDialed
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = colorScheme.outlineVariant
+                )
+
+                SettingSwitchRow(
+                    icon = Icons.Rounded.Repeat,
+                    iconTint = if (allowRepeatedCalls) semantic.warning else colorScheme.onSurfaceVariant,
+                    title = "Permitir llamada repetida",
+                    subtitle = "Deja pasar el 2° intento en menos de 5 min ante una posible urgencia",
+                    checked = allowRepeatedCalls,
+                    checkedTrackColor = semantic.warning,
+                    checkedThumbColor = semantic.onWarning,
+                    onCheckedChange = onToggleAllowRepeatedCalls
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = colorScheme.outlineVariant
+                )
+
+                Text(
+                    text = "Emergencias (911/112 y devoluciones durante 60 min) siempre se permiten automáticamente.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant
                 )
             }
         }

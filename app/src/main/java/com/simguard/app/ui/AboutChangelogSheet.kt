@@ -41,6 +41,16 @@ private data class ChangelogRelease(
 
 private val SimWallChangelog = listOf(
     ChangelogRelease(
+        version = "v1.2.0",
+        date = "26 dic 2026",
+        highlights = listOf(
+            "Exención automática de llamadas de emergencia (911/112 y devoluciones durante 60 min tras marcar a emergencias).",
+            "Protección VoIP en Anti-buzón: detecta llamadas activas de WhatsApp, Teams o Meet vía AudioManager para no interrumpir tu audio.",
+            "Permiso READ_PHONE_NUMBERS para mostrar el número telefónico de cada SIM/eSIM y mejorar la detección en Samsung.",
+            "Nuevos switches opcionales: ocultar bloqueadas del registro de Teléfono, permitir números que tú marcaste (7 días) y permitir llamada repetida de urgencia (2 intentos en 5 min)."
+        )
+    ),
+    ChangelogRelease(
         version = "v1.1.2",
         date = "26 dic 2026",
         highlights = listOf(
@@ -84,7 +94,7 @@ private val SimWallChangelog = listOf(
     )
 )
 
-const val SIMWALL_VERSION_LABEL = "v1.1.2"
+const val SIMWALL_VERSION_LABEL = "v1.2.0"
 const val SIMWALL_RELEASE_DATE = "26 dic 2026"
 
 @OptIn(ExperimentalMaterial3Api::class)

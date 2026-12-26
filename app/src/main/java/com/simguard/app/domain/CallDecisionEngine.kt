@@ -3,8 +3,9 @@ package com.simguard.app.domain
 import java.time.LocalDateTime
 
 /**
- * Pure-Kotlin call filtering engine that evaluates per-SIM rules, schedules,
- * whitelist/blacklist exceptions, private caller settings, and contact status.
+ * Pure-Kotlin call filtering engine that evaluates emergency exemptions, per-SIM rules,
+ * schedules, whitelist/blacklist exceptions, smart exceptions (recently dialed / repeated calls),
+ * private caller settings, and contact status.
  */
 object CallDecisionEngine {
 
@@ -39,8 +40,21 @@ object CallDecisionEngine {
         subscriptionId: Int,
         simRule: SimRule,
         numberRules: List<NumberRule>,
-        now: LocalDateTime = LocalDateTime.now()
+        now: LocalDateTime = LocalDateTime.now(),
+        isEmergency: Boolean = false,
+        isRecentlyDialed: Boolean = false,
+        isRepeatedCall: Boolean = false
     ): CallDecision {
+        // 0. Emergency calls and post-911 callback window ALWAYS pass (highest safety priority)
+        if (isEmergency) {
+            return CallDecision(
+                shouldBlock = false,
+                blockAction = simRule.blockAction,
+                outcome = CallOutcome.ALLOWED,
+                reason = "Llamada de emergencia"
+            )
+        }
+
         // 1. Applicable manual number rules (either global or specifically for this SIM)
         val applicableRules = numberRules.filter { rule ->
             rule.subscriptionId == null || rule.subscriptionId == subscriptionId
@@ -62,7 +76,7 @@ object CallDecisionEngine {
                 )
             }
 
-            // Blacklist blocks even if in contacts or line is ALLOW_ALL
+            // Blacklist blocks even if in contacts, recently dialed, repeated, or line is ALLOW_ALL
             val blacklisted = applicableRules.firstOrNull { rule ->
                 rule.type == NumberRuleType.BLACKLIST &&
                     PhoneNumberMatcher.matches(incomingNumber, rule.normalizedDigits)
@@ -96,7 +110,7 @@ object CallDecisionEngine {
             }
         }
 
-        // 4. Evaluate effective filter mode
+        // 4. Evaluate effective filter mode + smart exceptions for CONTACTS_ONLY
         return when (effectiveMode) {
             FilterMode.ALLOW_ALL -> CallDecision(
                 shouldBlock = false,
@@ -106,15 +120,29 @@ object CallDecisionEngine {
             )
 
             FilterMode.CONTACTS_ONLY -> {
-                if (isInContacts) {
-                    CallDecision(
+                when {
+                    isInContacts -> CallDecision(
                         shouldBlock = false,
                         blockAction = simRule.blockAction,
                         outcome = CallOutcome.ALLOWED,
                         reason = "Contacto en agenda$scheduleSuffix"
                     )
-                } else {
-                    blockDecision(simRule.blockAction, "No está en agenda$scheduleSuffix")
+
+                    isRecentlyDialed -> CallDecision(
+                        shouldBlock = false,
+                        blockAction = simRule.blockAction,
+                        outcome = CallOutcome.ALLOWED,
+                        reason = "Le marcaste recientemente$scheduleSuffix"
+                    )
+
+                    isRepeatedCall -> CallDecision(
+                        shouldBlock = false,
+                        blockAction = simRule.blockAction,
+                        outcome = CallOutcome.ALLOWED,
+                        reason = "Llamada repetida (urgencia)$scheduleSuffix"
+                    )
+
+                    else -> blockDecision(simRule.blockAction, "No está en agenda$scheduleSuffix")
                 }
             }
 

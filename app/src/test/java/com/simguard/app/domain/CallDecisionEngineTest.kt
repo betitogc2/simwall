@@ -222,4 +222,74 @@ class CallDecisionEngineTest {
         assertTrue(CallDecisionEngine.isWithinSchedule(nightSchedule, saturday0300))
         assertFalse(CallDecisionEngine.isWithinSchedule(nightSchedule, saturday0700))
     }
+
+    @Test
+    fun emergencyCallsAlwaysPassEvenUnderBlockAllAndBlacklist() {
+        val strictRule = SimRule(
+            subscriptionId = 1,
+            mode = FilterMode.BLOCK_ALL,
+            blockPrivateNumbers = true,
+            blockAction = BlockAction.ANSWER_AND_HANGUP
+        )
+        val blacklist = listOf(
+            NumberRule("b1", "911", "911", "Bloqueado", NumberRuleType.BLACKLIST, null)
+        )
+
+        val decision = CallDecisionEngine.evaluate(
+            incomingNumber = "911",
+            isPrivateNumber = false,
+            isInContacts = false,
+            subscriptionId = 1,
+            simRule = strictRule,
+            numberRules = blacklist,
+            isEmergency = true
+        )
+        assertFalse(decision.shouldBlock)
+        assertEquals(CallOutcome.ALLOWED, decision.outcome)
+    }
+
+    @Test
+    fun recentlyDialedAndRepeatedCallsAllowOnContactsOnlyButBlacklistStillWins() {
+        val personalRule = SimRule.smartDefault(personalPhysicalSim) // CONTACTS_ONLY
+        val blacklist = listOf(
+            NumberRule("b1", "+52 55 9420 1333", "525594201333", "Spam", NumberRuleType.BLACKLIST, null)
+        )
+
+        // Recently dialed unknown doctor -> ALLOWED on CONTACTS_ONLY
+        val dialedDecision = CallDecisionEngine.evaluate(
+            incomingNumber = "+525511223344",
+            isPrivateNumber = false,
+            isInContacts = false,
+            subscriptionId = 1,
+            simRule = personalRule,
+            numberRules = blacklist,
+            isRecentlyDialed = true
+        )
+        assertFalse(dialedDecision.shouldBlock)
+
+        // Repeated call (2nd attempt in 5 min) -> ALLOWED on CONTACTS_ONLY
+        val repeatedDecision = CallDecisionEngine.evaluate(
+            incomingNumber = "+525566778899",
+            isPrivateNumber = false,
+            isInContacts = false,
+            subscriptionId = 1,
+            simRule = personalRule,
+            numberRules = blacklist,
+            isRepeatedCall = true
+        )
+        assertFalse(repeatedDecision.shouldBlock)
+
+        // Explicitly blacklisted spammer calling twice -> STILL BLOCKED
+        val blacklistedRepeated = CallDecisionEngine.evaluate(
+            incomingNumber = "5594201333",
+            isPrivateNumber = false,
+            isInContacts = false,
+            subscriptionId = 1,
+            simRule = personalRule,
+            numberRules = blacklist,
+            isRepeatedCall = true,
+            isRecentlyDialed = true
+        )
+        assertTrue(blacklistedRepeated.shouldBlock)
+    }
 }

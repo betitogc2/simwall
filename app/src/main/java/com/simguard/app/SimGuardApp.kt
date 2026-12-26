@@ -2,6 +2,7 @@ package com.simguard.app
 
 import android.app.Application
 import com.simguard.app.data.SimGuardRepository
+import com.simguard.app.telecom.CallLogLookupHelper
 import com.simguard.app.telecom.CallStateCoordinator
 import com.simguard.app.telecom.ContactsLookupHelper
 import com.simguard.app.telecom.SimInspector
@@ -17,6 +18,9 @@ class SimGuardApp : Application() {
     lateinit var contactsLookupHelper: ContactsLookupHelper
         private set
 
+    lateinit var callLogLookupHelper: CallLogLookupHelper
+        private set
+
     lateinit var callStateCoordinator: CallStateCoordinator
         private set
 
@@ -25,6 +29,7 @@ class SimGuardApp : Application() {
         repository = SimGuardRepository(this)
         simInspector = SimInspector(this)
         contactsLookupHelper = ContactsLookupHelper(this)
+        callLogLookupHelper = CallLogLookupHelper(this)
         callStateCoordinator = CallStateCoordinator(this)
     }
 }

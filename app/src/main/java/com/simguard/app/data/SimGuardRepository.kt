@@ -35,6 +35,15 @@ class SimGuardRepository(context: Context) {
     private val _dualSimFallbackEnabled = MutableStateFlow(prefs.getBoolean(KEY_FALLBACK_ENABLED, true))
     val dualSimFallbackEnabled: StateFlow<Boolean> = _dualSimFallbackEnabled.asStateFlow()
 
+    private val _skipSystemCallLog = MutableStateFlow(prefs.getBoolean(KEY_SKIP_SYSTEM_CALL_LOG, false))
+    val skipSystemCallLog: StateFlow<Boolean> = _skipSystemCallLog.asStateFlow()
+
+    private val _allowRecentDialed = MutableStateFlow(prefs.getBoolean(KEY_ALLOW_RECENT_DIALED, false))
+    val allowRecentDialed: StateFlow<Boolean> = _allowRecentDialed.asStateFlow()
+
+    private val _allowRepeatedCalls = MutableStateFlow(prefs.getBoolean(KEY_ALLOW_REPEATED_CALLS, false))
+    val allowRepeatedCalls: StateFlow<Boolean> = _allowRepeatedCalls.asStateFlow()
+
     private val _simRules = MutableStateFlow(loadSimRules())
     val simRules: StateFlow<Map<Int, SimRule>> = _simRules.asStateFlow()
 
@@ -57,6 +66,31 @@ class SimGuardRepository(context: Context) {
     fun setDualSimFallbackEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_FALLBACK_ENABLED, enabled).apply()
         _dualSimFallbackEnabled.value = enabled
+    }
+
+    fun setSkipSystemCallLog(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SKIP_SYSTEM_CALL_LOG, enabled).apply()
+        _skipSystemCallLog.value = enabled
+    }
+
+    fun setAllowRecentDialed(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ALLOW_RECENT_DIALED, enabled).apply()
+        _allowRecentDialed.value = enabled
+    }
+
+    fun setAllowRepeatedCalls(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ALLOW_REPEATED_CALLS, enabled).apply()
+        _allowRepeatedCalls.value = enabled
+    }
+
+    fun recordEmergencyCallTimestamp(nowMs: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong(KEY_LAST_EMERGENCY_CALL_MS, nowMs).apply()
+    }
+
+    fun isWithinEmergencyCallbackWindow(nowMs: Long = System.currentTimeMillis()): Boolean {
+        val lastMs = prefs.getLong(KEY_LAST_EMERGENCY_CALL_MS, 0L)
+        if (lastMs <= 0L) return false
+        return (nowMs - lastMs) in 0..EMERGENCY_CALLBACK_WINDOW_MS
     }
 
     fun ensureDefaultRulesForSims(sims: List<SimInfoUi>) {
@@ -320,9 +354,14 @@ class SimGuardRepository(context: Context) {
         private const val KEY_MASTER_ENABLED = "master_enabled"
         private const val KEY_NOTIFY_BLOCKED = "notify_on_blocked"
         private const val KEY_FALLBACK_ENABLED = "dual_sim_fallback_enabled"
+        private const val KEY_SKIP_SYSTEM_CALL_LOG = "skip_system_call_log"
+        private const val KEY_ALLOW_RECENT_DIALED = "allow_recent_dialed"
+        private const val KEY_ALLOW_REPEATED_CALLS = "allow_repeated_calls"
+        private const val KEY_LAST_EMERGENCY_CALL_MS = "last_emergency_call_ms"
         private const val KEY_SIM_RULES = "sim_rules_json"
         private const val KEY_NUMBER_RULES = "number_rules_json"
         private const val KEY_CALL_HISTORY = "call_history_json"
         private const val MAX_HISTORY_ITEMS = 200
+        private const val EMERGENCY_CALLBACK_WINDOW_MS = 60L * 60L * 1000L // 60 minutes
     }
 }

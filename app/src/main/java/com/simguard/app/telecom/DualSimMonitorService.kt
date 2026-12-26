@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -439,6 +440,15 @@ class DualSimMonitorService : Service() {
             pending.phoneNumber ?: "Desconocido"
         }
 
+        val isEmergency = app.repository.isWithinEmergencyCallbackWindow() ||
+            (!pending.phoneNumber.isNullOrBlank() && isEmergencyNumber(pending.phoneNumber))
+        val isRecentlyDialed = !pending.isPrivate &&
+            app.repository.allowRecentDialed.value &&
+            app.callLogLookupHelper.wasDialedRecently(pending.phoneNumber)
+        val isRepeatedCall = !pending.isPrivate &&
+            app.repository.allowRepeatedCalls.value &&
+            app.callLogLookupHelper.hasRecentIncomingAttempt(pending.phoneNumber, app.repository.callHistory.value)
+
         val resolvedSim = resolveRingingSimFromSignals(activeSims)
         val sim = resolvedSim.sim
 
@@ -454,19 +464,28 @@ class DualSimMonitorService : Service() {
                     isInContacts = pending.isInContacts,
                     subscriptionId = candidate.subscriptionId,
                     simRule = rule,
-                    numberRules = app.repository.numberRules.value
+                    numberRules = app.repository.numberRules.value,
+                    isEmergency = isEmergency,
+                    isRecentlyDialed = isRecentlyDialed,
+                    isRepeatedCall = isRepeatedCall
                 )
             }
             val unanimousBlock = allDecisions.isNotEmpty() && allDecisions.all { it.second.shouldBlock }
             if (unanimousBlock) {
                 val chosen = allDecisions.first().second
                 val canAnswer = hasAnswerPhoneCallsPermission()
+                val useAntiVoicemail = chosen.blockAction == BlockAction.ANSWER_AND_HANGUP && !isInVoipOrActiveCall()
                 if (canAnswer) {
-                    if (chosen.blockAction == BlockAction.ANSWER_AND_HANGUP) {
+                    if (useAntiVoicemail) {
                         executeAnswerAndHangup()
                     } else {
                         executeEndCallWithRetry()
                     }
+                }
+                val resolvedOutcome = when {
+                    !canAnswer -> CallOutcome.ALLOWED
+                    useAntiVoicemail -> CallOutcome.BLOCKED_ANTI_VOICEMAIL
+                    else -> CallOutcome.BLOCKED_REJECT
                 }
                 app.repository.recordCall(
                     CallLogEntry(
@@ -477,7 +496,7 @@ class DualSimMonitorService : Service() {
                         subscriptionId = null,
                         simLabel = "Todas las líneas",
                         isEmbedded = null,
-                        outcome = if (canAnswer) chosen.outcome else CallOutcome.ALLOWED,
+                        outcome = resolvedOutcome,
                         reason = if (canAnswer) chosen.reason else "Falta permiso Contestar llamadas",
                         detectionMethod = resolvedSim.method
                     )
@@ -493,7 +512,7 @@ class DualSimMonitorService : Service() {
                         simLabel = "SIM no distinguida",
                         isEmbedded = null,
                         outcome = CallOutcome.ALLOWED,
-                        reason = "Permitida por seguridad (el sistema no indicó qué SIM timbró)",
+                        reason = if (isEmergency) "Llamada de emergencia" else "Permitida por seguridad (el sistema no indicó qué SIM timbró)",
                         detectionMethod = resolvedSim.method
                     )
                 )
@@ -508,7 +527,10 @@ class DualSimMonitorService : Service() {
             isInContacts = pending.isInContacts,
             subscriptionId = sim.subscriptionId,
             simRule = simRule,
-            numberRules = app.repository.numberRules.value
+            numberRules = app.repository.numberRules.value,
+            isEmergency = isEmergency,
+            isRecentlyDialed = isRecentlyDialed,
+            isRepeatedCall = isRepeatedCall
         )
 
         if (!decision.shouldBlock) {
@@ -530,15 +552,20 @@ class DualSimMonitorService : Service() {
         }
 
         val canAnswerCalls = hasAnswerPhoneCallsPermission()
+        val useAntiVoicemail = decision.blockAction == BlockAction.ANSWER_AND_HANGUP && !isInVoipOrActiveCall()
         if (canAnswerCalls) {
-            if (decision.blockAction == BlockAction.ANSWER_AND_HANGUP) {
+            if (useAntiVoicemail) {
                 executeAnswerAndHangup()
             } else {
                 executeEndCallWithRetry()
             }
         }
 
-        val finalOutcome = if (canAnswerCalls) decision.outcome else CallOutcome.ALLOWED
+        val finalOutcome = when {
+            !canAnswerCalls -> CallOutcome.ALLOWED
+            useAntiVoicemail -> CallOutcome.BLOCKED_ANTI_VOICEMAIL
+            else -> CallOutcome.BLOCKED_REJECT
+        }
         val finalReason = if (canAnswerCalls) {
             decision.reason
         } else {
@@ -600,6 +627,35 @@ class DualSimMonitorService : Service() {
             "Sin señal de slot"
         }
         return ResolvedSim(null, diag)
+    }
+
+    private fun isEmergencyNumber(rawNumber: String): Boolean {
+        val digits = PhoneNumberMatcher.normalizeDigits(rawNumber)
+        if (digits in setOf("911", "112", "066", "065", "060")) return true
+        return try {
+            telephonyManager.isEmergencyNumber(rawNumber)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun isInVoipOrActiveCall(): Boolean {
+        try {
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (audioManager.mode == AudioManager.MODE_IN_CALL ||
+                audioManager.mode == AudioManager.MODE_IN_COMMUNICATION
+            ) {
+                return true
+            }
+        } catch (_: Exception) {
+            // Continue
+        }
+        return try {
+            telecomManager.isInCall
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun hasAnswerPhoneCallsPermission(): Boolean {

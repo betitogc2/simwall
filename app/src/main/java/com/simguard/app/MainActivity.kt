@@ -76,6 +76,9 @@ class MainActivity : ComponentActivity() {
                 val masterEnabled by app.repository.masterEnabled.collectAsState()
                 val notifyOnBlocked by app.repository.notifyOnBlocked.collectAsState()
                 val dualSimFallbackEnabled by app.repository.dualSimFallbackEnabled.collectAsState()
+                val skipSystemCallLog by app.repository.skipSystemCallLog.collectAsState()
+                val allowRecentDialed by app.repository.allowRecentDialed.collectAsState()
+                val allowRepeatedCalls by app.repository.allowRepeatedCalls.collectAsState()
                 val isMonitorRunning by app.callStateCoordinator.isMonitorRunning.collectAsState()
 
                 SimGuardScreen(
@@ -86,6 +89,9 @@ class MainActivity : ComponentActivity() {
                     masterEnabled = masterEnabled,
                     notifyOnBlocked = notifyOnBlocked,
                     dualSimFallbackEnabled = dualSimFallbackEnabled,
+                    skipSystemCallLog = skipSystemCallLog,
+                    allowRecentDialed = allowRecentDialed,
+                    allowRepeatedCalls = allowRepeatedCalls,
                     isMonitorRunning = isMonitorRunning,
                     hasCallScreeningRole = hasCallScreeningRole,
                     hasRequiredPermissions = hasRequiredPermissions,
@@ -104,6 +110,15 @@ class MainActivity : ComponentActivity() {
                     onToggleDualSimFallback = { enabled ->
                         app.repository.setDualSimFallbackEnabled(enabled)
                         syncMonitorService()
+                    },
+                    onToggleSkipSystemCallLog = { enabled ->
+                        app.repository.setSkipSystemCallLog(enabled)
+                    },
+                    onToggleAllowRecentDialed = { enabled ->
+                        app.repository.setAllowRecentDialed(enabled)
+                    },
+                    onToggleAllowRepeatedCalls = { enabled ->
+                        app.repository.setAllowRepeatedCalls(enabled)
                     },
                     onUpdateSimRule = { updatedRule ->
                         app.repository.updateSimRule(updatedRule)
@@ -126,6 +141,14 @@ class MainActivity : ComponentActivity() {
                         } else {
                             app.contactsLookupHelper.lookup(rawNumber)
                         }
+                        val isRecentlyDialed = !isPrivate &&
+                            app.repository.allowRecentDialed.value &&
+                            app.callLogLookupHelper.wasDialedRecently(rawNumber)
+                        val isRepeatedCall = !isPrivate &&
+                            app.repository.allowRepeatedCalls.value &&
+                            app.callLogLookupHelper.hasRecentIncomingAttempt(rawNumber, app.repository.callHistory.value)
+                        val digits = com.simguard.app.domain.PhoneNumberMatcher.normalizeDigits(rawNumber)
+                        val isEmergency = !isPrivate && digits in setOf("911", "112", "066", "065", "060")
                         val rule = app.repository.getOrCreateRule(sim)
                         val decision = com.simguard.app.domain.CallDecisionEngine.evaluate(
                             incomingNumber = if (isPrivate) null else rawNumber,
@@ -133,7 +156,10 @@ class MainActivity : ComponentActivity() {
                             isInContacts = contactMatch.isContact,
                             subscriptionId = sim.subscriptionId,
                             simRule = rule,
-                            numberRules = app.repository.numberRules.value
+                            numberRules = app.repository.numberRules.value,
+                            isEmergency = isEmergency,
+                            isRecentlyDialed = isRecentlyDialed,
+                            isRepeatedCall = isRepeatedCall
                         )
                         com.simguard.app.ui.SimulatedCallResult(
                             simTitle = sim.formattedTitle,
@@ -162,6 +188,7 @@ class MainActivity : ComponentActivity() {
     private fun requiredPermissions(): Array<String> {
         val perms = mutableListOf(
             Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_PHONE_NUMBERS,
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.ANSWER_PHONE_CALLS,
             Manifest.permission.READ_CALL_LOG
