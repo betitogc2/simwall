@@ -4,6 +4,11 @@ Aplicación nativa de Android (**Kotlin + Jetpack Compose / Material 3**) diseñ
 
 > **Creada por `betitogc2` • Desarrollada con IA**
 
+## Descargar última versión (APK)
+
+- **Descarga directa (`v1.1.1`):** **[Descargar `SimWall-v1.1.1-release.apk`](https://github.com/betitogc2/simwall/raw/main/releases/SimWall-v1.1.1-release.apk)**
+- **Notas de la versión:** [GitHub Releases (`v1.1.1`)](https://github.com/betitogc2/simwall/releases/latest)
+
 ## Características principales
 
 - **Reglas independientes por SIM física y eSIM (`SimInspector`):** detecta automáticamente `SubscriptionInfo.isEmbedded` y operadora para configurar cada línea por separado (*Sin bloqueo*, *Solo agenda* o *Bloquear todo*).
