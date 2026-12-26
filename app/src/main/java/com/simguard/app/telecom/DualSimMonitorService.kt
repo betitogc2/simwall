@@ -7,14 +7,17 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.telephony.PhoneStateListener
 import android.telephony.SubscriptionManager
@@ -30,16 +33,16 @@ import com.simguard.app.domain.BlockAction
 import com.simguard.app.domain.CallDecisionEngine
 import com.simguard.app.domain.CallLogEntry
 import com.simguard.app.domain.CallOutcome
+import com.simguard.app.domain.PhoneNumberMatcher
 import com.simguard.app.domain.SimInfoUi
 import java.util.UUID
 
 /**
- * Lightweight foreground service that registers one TelephonyCallback (or PhoneStateListener)
- * per active SIM / eSIM subscriptionId.
- *
- * This guarantees reliable Dual-SIM / eSIM identification even on OEMs that strip
- * Call.Details.accountHandle inside CallScreeningService, and executes instant hangup
- * or Anti-Voicemail (answer & hangup) when required.
+ * Lightweight foreground service that combines:
+ * 1) Dynamic ACTION_PHONE_STATE_CHANGED receiver (reads Samsung/OEM slot/subId extras + incoming number)
+ * 2) Per-SIM TelephonyCallback (or PhoneStateListener) with a brief debounce window so OEMs that fire
+ *    CALL_STATE_RINGING on both SIMs simultaneously cannot let Slot 1 steal Slot 2's call
+ * 3) Reliable Anti-Voicemail (answer -> wait for OFFHOOK -> hangup, with safety fallback to endCall)
  */
 class DualSimMonitorService : Service() {
 
@@ -55,11 +58,72 @@ class DualSimMonitorService : Service() {
     @Suppress("DEPRECATION")
     private val registeredListenersLegacy = mutableListOf<Pair<TelephonyManager, PhoneStateListener>>()
 
+    // Per-ringing-session state (main thread only)
+    private val ringingCallbackSubIds = linkedSetOf<Int>()
+    private var authoritativeBroadcastSim: ResolvedSim? = null
+    private var broadcastIncomingNumber: String? = null
+    private var broadcastSawRinging: Boolean = false
+    private var fallbackEvalScheduled: Boolean = false
+
+    // Anti-voicemail state machine (main thread only)
+    private var awaitingHangupAfterAnswer: Boolean = false
+    private var hangupDispatchedForCurrentCall: Boolean = false
+
+    private val fallbackEvaluationRunnable = Runnable {
+        fallbackEvalScheduled = false
+        evaluateFallbackRinging()
+    }
+
+    private val antiVoicemailSafetyTimeoutRunnable = Runnable {
+        if (awaitingHangupAfterAnswer && !hangupDispatchedForCurrentCall) {
+            awaitingHangupAfterAnswer = false
+            hangupDispatchedForCurrentCall = true
+            executeEndCallWithRetry()
+        }
+    }
+
     private val subscriptionsChangedListener = object : SubscriptionManager.OnSubscriptionsChangedListener() {
         override fun onSubscriptionsChanged() {
             registerPerSimListeners()
         }
     }
+
+    private val phoneStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
+            val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ?: return
+            when (state) {
+                TelephonyManager.EXTRA_STATE_RINGING -> {
+                    broadcastSawRinging = true
+                    @Suppress("DEPRECATION")
+                    val numberExtra = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
+                    if (!numberExtra.isNullOrBlank()) {
+                        broadcastIncomingNumber = numberExtra
+                    }
+
+                    val sims = app.simInspector.getActiveSims()
+                    app.simInspector.resolveSimFromPhoneStateIntent(intent, sims)?.let { resolved ->
+                        authoritativeBroadcastSim = resolved
+                        resolved.sim?.let { app.callStateCoordinator.recordRingingSub(it.subscriptionId) }
+                    }
+
+                    if (!handleAntiVoicemailIfPending(sims)) {
+                        scheduleFallbackEvaluation()
+                    }
+                }
+
+                TelephonyManager.EXTRA_STATE_OFFHOOK -> {
+                    onCallOffhook()
+                }
+
+                TelephonyManager.EXTRA_STATE_IDLE -> {
+                    resetRingingSession()
+                }
+            }
+        }
+    }
+
+    private var phoneStateReceiverRegistered = false
 
     override fun onCreate() {
         super.onCreate()
@@ -71,6 +135,8 @@ class DualSimMonitorService : Service() {
 
         createNotificationChannel()
         app.callStateCoordinator.setMonitorRunning(true)
+
+        registerPhoneStateBroadcastReceiver()
 
         if (app.simInspector.hasPhoneStatePermission()) {
             subscriptionManager.addOnSubscriptionsChangedListener(mainExecutor, subscriptionsChangedListener)
@@ -107,6 +173,8 @@ class DualSimMonitorService : Service() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        unregisterPhoneStateBroadcastReceiver()
         unregisterAllListeners()
         try {
             subscriptionManager.removeOnSubscriptionsChangedListener(subscriptionsChangedListener)
@@ -118,6 +186,32 @@ class DualSimMonitorService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun registerPhoneStateBroadcastReceiver() {
+        if (phoneStateReceiverRegistered) return
+        try {
+            val filter = IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
+            ContextCompat.registerReceiver(
+                this,
+                phoneStateReceiver,
+                filter,
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            phoneStateReceiverRegistered = true
+        } catch (_: Exception) {
+            // Ignore
+        }
+    }
+
+    private fun unregisterPhoneStateBroadcastReceiver() {
+        if (!phoneStateReceiverRegistered) return
+        try {
+            unregisterReceiver(phoneStateReceiver)
+        } catch (_: Exception) {
+            // Ignore
+        }
+        phoneStateReceiverRegistered = false
+    }
 
     @SuppressLint("MissingPermission")
     private fun registerPerSimListeners() {
@@ -132,8 +226,10 @@ class DualSimMonitorService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val callback = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
                     override fun onCallStateChanged(state: Int) {
-                        if (state == TelephonyManager.CALL_STATE_RINGING) {
-                            onSimRinging(sim)
+                        when (state) {
+                            TelephonyManager.CALL_STATE_RINGING -> onSimCallbackRinging(sim)
+                            TelephonyManager.CALL_STATE_OFFHOOK -> onCallOffhook()
+                            TelephonyManager.CALL_STATE_IDLE -> onSimCallbackIdle(sim.subscriptionId)
                         }
                     }
                 }
@@ -148,8 +244,15 @@ class DualSimMonitorService : Service() {
                 val listener = object : PhoneStateListener() {
                     @Deprecated("Deprecated in Java")
                     override fun onCallStateChanged(state: Int, phoneNumber: String?) {
-                        if (state == TelephonyManager.CALL_STATE_RINGING) {
-                            onSimRinging(sim)
+                        when (state) {
+                            TelephonyManager.CALL_STATE_RINGING -> {
+                                if (!phoneNumber.isNullOrBlank()) {
+                                    broadcastIncomingNumber = phoneNumber
+                                }
+                                onSimCallbackRinging(sim)
+                            }
+                            TelephonyManager.CALL_STATE_OFFHOOK -> onCallOffhook()
+                            TelephonyManager.CALL_STATE_IDLE -> onSimCallbackIdle(sim.subscriptionId)
                         }
                     }
                 }
@@ -188,51 +291,207 @@ class DualSimMonitorService : Service() {
         registeredListenersLegacy.clear()
     }
 
-    @SuppressLint("MissingPermission")
-    private fun onSimRinging(sim: SimInfoUi) {
-        // Record which subscriptionId is ringing right now so CallScreeningService can also use it
-        app.callStateCoordinator.recordRingingSub(sim.subscriptionId)
+    private fun onSimCallbackRinging(sim: SimInfoUi) {
+        ringingCallbackSubIds.add(sim.subscriptionId)
+        if (ringingCallbackSubIds.size == 1 && authoritativeBroadcastSim == null) {
+            app.callStateCoordinator.recordRingingSub(sim.subscriptionId)
+        }
 
         if (!app.repository.masterEnabled.value) return
 
-        val pending = app.callStateCoordinator.consumePendingCallIfFresh() ?: return
+        val sims = app.simInspector.getActiveSims()
+        if (handleAntiVoicemailIfPending(sims)) return
+
+        scheduleFallbackEvaluation()
+    }
+
+    private fun onSimCallbackIdle(subscriptionId: Int) {
+        ringingCallbackSubIds.remove(subscriptionId)
+        if (ringingCallbackSubIds.isEmpty()) {
+            resetRingingSession()
+        }
+    }
+
+    private fun onCallOffhook() {
+        if (awaitingHangupAfterAnswer && !hangupDispatchedForCurrentCall) {
+            awaitingHangupAfterAnswer = false
+            hangupDispatchedForCurrentCall = true
+            mainHandler.removeCallbacks(antiVoicemailSafetyTimeoutRunnable)
+            // Small 180ms pause so carrier VoLTE acknowledges answer before hangup (avoids voicemail)
+            mainHandler.postDelayed({
+                executeEndCallWithRetry()
+            }, 180L)
+        }
+    }
+
+    private fun resetRingingSession() {
+        mainHandler.removeCallbacks(fallbackEvaluationRunnable)
+        mainHandler.removeCallbacks(antiVoicemailSafetyTimeoutRunnable)
+        fallbackEvalScheduled = false
+        ringingCallbackSubIds.clear()
+        authoritativeBroadcastSim = null
+        broadcastIncomingNumber = null
+        broadcastSawRinging = false
+        awaitingHangupAfterAnswer = false
+        hangupDispatchedForCurrentCall = false
+    }
+
+    private fun scheduleFallbackEvaluation(delayMs: Long = FALLBACK_DEBOUNCE_MS) {
+        if (fallbackEvalScheduled) return
+        fallbackEvalScheduled = true
+        mainHandler.postDelayed(fallbackEvaluationRunnable, delayMs)
+    }
+
+    /**
+     * Handles an Anti-Voicemail decision already made by CallScreeningService for a known SIM.
+     * Critically, this runs regardless of which SIM's callback fires first on Samsung/OEM Dual-SIM,
+     * fixing the bug where Slot 1 could consume and drop Slot 2's pending Anti-Voicemail block.
+     */
+    private fun handleAntiVoicemailIfPending(activeSims: List<SimInfoUi>): Boolean {
+        val pending = app.callStateCoordinator.consumeAntiVoicemailCallIfFresh() ?: return false
+        val targetSubId = pending.forceAntiVoicemailForSubId ?: return false
+
+        app.callStateCoordinator.markCallHandledIfNew(pending.phoneNumber, pending.isPrivate)
+        executeAnswerAndHangup()
+
+        val targetSim = activeSims.firstOrNull { it.subscriptionId == targetSubId }
+        val simLabel = targetSim?.formattedTitle ?: "SIM #$targetSubId"
+        val displayCaller = if (pending.isPrivate) {
+            "Número privado"
+        } else {
+            pending.phoneNumber ?: "Desconocido"
+        }
+        val reason = pending.antiVoicemailReason ?: "Bloqueado en $simLabel"
+
+        app.repository.recordCall(
+            CallLogEntry(
+                id = UUID.randomUUID().toString(),
+                timestampMs = System.currentTimeMillis(),
+                phoneNumber = displayCaller,
+                contactName = pending.contactName,
+                subscriptionId = targetSubId,
+                simLabel = simLabel,
+                isEmbedded = targetSim?.isEmbedded,
+                outcome = CallOutcome.BLOCKED_ANTI_VOICEMAIL,
+                reason = reason,
+                detectionMethod = "Anti-buzón (monitor)"
+            )
+        )
+
+        if (app.repository.notifyOnBlocked.value) {
+            app.callStateCoordinator.showBlockedCallNotification(
+                displayCaller = pending.contactName ?: displayCaller,
+                simLabel = simLabel,
+                reason = reason,
+                outcome = CallOutcome.BLOCKED_ANTI_VOICEMAIL
+            )
+        }
+        return true
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun evaluateFallbackRinging() {
+        if (!app.repository.masterEnabled.value) return
+
+        val activeSims = app.simInspector.getActiveSims()
+        if (activeSims.isEmpty()) return
+
+        if (handleAntiVoicemailIfPending(activeSims)) return
+
+        // Prefer the pending call passed by CallScreeningService; otherwise synthesize one
+        // from ACTION_PHONE_STATE_CHANGED in case an OEM skipped CallScreeningService.
+        val pending = app.callStateCoordinator.consumeFallbackCallIfFresh() ?: run {
+            if (!broadcastSawRinging && ringingCallbackSubIds.isEmpty()) return
+            val rawNumber = broadcastIncomingNumber
+            val isPrivate = rawNumber != null && PhoneNumberMatcher.isPrivateNumber(rawNumber)
+            if (rawNumber == null && !broadcastSawRinging) return
+            if (app.callStateCoordinator.wasRecentlyHandled(rawNumber, isPrivate)) return
+            val contactMatch = if (rawNumber.isNullOrBlank() || isPrivate) {
+                ContactMatch(false, null)
+            } else {
+                app.contactsLookupHelper.lookup(rawNumber)
+            }
+            PendingScreenedCall(
+                phoneNumber = rawNumber,
+                isPrivate = isPrivate,
+                contactName = contactMatch.displayName,
+                isInContacts = contactMatch.isContact,
+                timestampElapsedMs = SystemClock.elapsedRealtime(),
+                needsFallbackDecision = true
+            )
+        }
+
+        if (!app.callStateCoordinator.markCallHandledIfNew(pending.phoneNumber, pending.isPrivate)) {
+            return
+        }
+
         val displayCaller = if (pending.isPrivate) {
             "Número privado"
         } else {
             pending.phoneNumber ?: "Desconocido"
         }
 
-        // Case A: CallScreeningService already decided to block using Anti-Voicemail mode
-        if (pending.forceAntiVoicemailForSubId == sim.subscriptionId) {
-            executeAnswerAndHangup()
-            val reason = pending.antiVoicemailReason ?: "Bloqueado en ${sim.formattedTitle}"
-            app.repository.recordCall(
-                CallLogEntry(
-                    id = UUID.randomUUID().toString(),
-                    timestampMs = System.currentTimeMillis(),
-                    phoneNumber = displayCaller,
-                    contactName = pending.contactName,
-                    subscriptionId = sim.subscriptionId,
-                    simLabel = sim.formattedTitle,
-                    isEmbedded = sim.isEmbedded,
-                    outcome = CallOutcome.BLOCKED_ANTI_VOICEMAIL,
-                    reason = reason,
-                    detectionMethod = "Anti-buzón (TelephonyCallback)"
+        val resolvedSim = resolveRingingSimFromSignals(activeSims)
+        val sim = resolvedSim.sim
+
+        if (sim == null) {
+            // OEM reported ringing on multiple SIMs without exposing slot/subId extras.
+            // Only block if EVERY active SIM's rule would block this caller; otherwise allow safely
+            // and log the exact diagnostic reason in Historial.
+            val allDecisions = activeSims.map { candidate ->
+                val rule = app.repository.getOrCreateRule(candidate)
+                candidate to CallDecisionEngine.evaluate(
+                    incomingNumber = pending.phoneNumber,
+                    isPrivateNumber = pending.isPrivate,
+                    isInContacts = pending.isInContacts,
+                    subscriptionId = candidate.subscriptionId,
+                    simRule = rule,
+                    numberRules = app.repository.numberRules.value
                 )
-            )
-            if (app.repository.notifyOnBlocked.value) {
-                app.callStateCoordinator.showBlockedCallNotification(
-                    displayCaller = pending.contactName ?: displayCaller,
-                    simLabel = sim.formattedTitle,
-                    reason = reason,
-                    outcome = CallOutcome.BLOCKED_ANTI_VOICEMAIL
+            }
+            val unanimousBlock = allDecisions.isNotEmpty() && allDecisions.all { it.second.shouldBlock }
+            if (unanimousBlock) {
+                val chosen = allDecisions.first().second
+                val canAnswer = hasAnswerPhoneCallsPermission()
+                if (canAnswer) {
+                    if (chosen.blockAction == BlockAction.ANSWER_AND_HANGUP) {
+                        executeAnswerAndHangup()
+                    } else {
+                        executeEndCallWithRetry()
+                    }
+                }
+                app.repository.recordCall(
+                    CallLogEntry(
+                        id = UUID.randomUUID().toString(),
+                        timestampMs = System.currentTimeMillis(),
+                        phoneNumber = displayCaller,
+                        contactName = pending.contactName,
+                        subscriptionId = null,
+                        simLabel = "Todas las líneas",
+                        isEmbedded = null,
+                        outcome = if (canAnswer) chosen.outcome else CallOutcome.ALLOWED,
+                        reason = if (canAnswer) chosen.reason else "Falta permiso Contestar llamadas",
+                        detectionMethod = resolvedSim.method
+                    )
+                )
+            } else {
+                app.repository.recordCall(
+                    CallLogEntry(
+                        id = UUID.randomUUID().toString(),
+                        timestampMs = System.currentTimeMillis(),
+                        phoneNumber = displayCaller,
+                        contactName = pending.contactName,
+                        subscriptionId = null,
+                        simLabel = "SIM no distinguida",
+                        isEmbedded = null,
+                        outcome = CallOutcome.ALLOWED,
+                        reason = "Permitida por seguridad (el sistema no indicó qué SIM timbró)",
+                        detectionMethod = resolvedSim.method
+                    )
                 )
             }
             return
         }
-
-        // Case B: CallScreeningService couldn't see which SIM was ringing before ringing started
-        if (!pending.needsFallbackDecision) return
 
         val simRule = app.repository.getOrCreateRule(sim)
         val decision = CallDecisionEngine.evaluate(
@@ -256,22 +515,18 @@ class DualSimMonitorService : Service() {
                     isEmbedded = sim.isEmbedded,
                     outcome = CallOutcome.ALLOWED,
                     reason = decision.reason,
-                    detectionMethod = "TelephonyCallback (por SIM)"
+                    detectionMethod = resolvedSim.method
                 )
             )
             return
         }
 
-        val canAnswerCalls = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.ANSWER_PHONE_CALLS
-        ) == PackageManager.PERMISSION_GRANTED
-
+        val canAnswerCalls = hasAnswerPhoneCallsPermission()
         if (canAnswerCalls) {
             if (decision.blockAction == BlockAction.ANSWER_AND_HANGUP) {
                 executeAnswerAndHangup()
             } else {
-                executeEndCall()
+                executeEndCallWithRetry()
             }
         }
 
@@ -293,7 +548,7 @@ class DualSimMonitorService : Service() {
                 isEmbedded = sim.isEmbedded,
                 outcome = finalOutcome,
                 reason = finalReason,
-                detectionMethod = "TelephonyCallback (por SIM)"
+                detectionMethod = resolvedSim.method
             )
         )
 
@@ -307,21 +562,54 @@ class DualSimMonitorService : Service() {
         }
     }
 
-    @SuppressLint("MissingPermission")
-    private fun executeEndCall() {
-        try {
-            @Suppress("DEPRECATION")
-            telecomManager.endCall()
-        } catch (_: Exception) {
-            // Ignore
+    private fun resolveRingingSimFromSignals(activeSims: List<SimInfoUi>): ResolvedSim {
+        // 1. Authoritative SIM extracted from ACTION_PHONE_STATE_CHANGED broadcast extras (Samsung/OEM)
+        authoritativeBroadcastSim?.let { resolved ->
+            if (resolved.sim != null) return resolved
         }
+
+        // 2. Single active SIM shortcut
+        if (activeSims.size == 1) {
+            return ResolvedSim(activeSims.first(), "SIM única activa")
+        }
+
+        // 3. Unique per-SIM TelephonyCallback ringing signal
+        if (ringingCallbackSubIds.size == 1) {
+            val onlySubId = ringingCallbackSubIds.first()
+            activeSims.firstOrNull { it.subscriptionId == onlySubId }?.let {
+                return ResolvedSim(it, "TelephonyCallback (único)")
+            }
+        }
+
+        // 4. Live API 31+ per-SIM callStateForSubscription (only accepts when strictly 1 SIM is RINGING)
+        app.simInspector.findUniqueRingingSimByCallState(activeSims, attempts = 2, delayMs = 40L)?.let {
+            return ResolvedSim(it, "callStateForSub (único)")
+        }
+
+        val diag = if (ringingCallbackSubIds.size > 1) {
+            "Ambas SIMs reportaron RINGING"
+        } else {
+            "Sin señal de slot"
+        }
+        return ResolvedSim(null, diag)
+    }
+
+    private fun hasAnswerPhoneCallsPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ANSWER_PHONE_CALLS
+        ) == PackageManager.PERMISSION_GRANTED
     }
 
     @SuppressLint("MissingPermission")
-    private fun executeAnswerAndHangup() {
-        try {
+    private fun executeEndCallWithRetry() {
+        val ended = try {
             @Suppress("DEPRECATION")
-            telecomManager.acceptRingingCall()
+            telecomManager.endCall()
+        } catch (_: Exception) {
+            false
+        }
+        if (!ended) {
             mainHandler.postDelayed({
                 try {
                     @Suppress("DEPRECATION")
@@ -329,9 +617,25 @@ class DualSimMonitorService : Service() {
                 } catch (_: Exception) {
                     // Ignore
                 }
-            }, 350L)
+            }, 300L)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun executeAnswerAndHangup() {
+        awaitingHangupAfterAnswer = true
+        hangupDispatchedForCurrentCall = false
+        mainHandler.removeCallbacks(antiVoicemailSafetyTimeoutRunnable)
+        try {
+            @Suppress("DEPRECATION")
+            telecomManager.acceptRingingCall()
+            // Wait for CALL_STATE_OFFHOOK to hang up cleanly; safety fallback fires at 750ms
+            // if the OEM/VoLTE doesn't deliver OFFHOOK or ignores acceptRingingCall().
+            mainHandler.postDelayed(antiVoicemailSafetyTimeoutRunnable, 750L)
         } catch (_: Exception) {
-            executeEndCall()
+            awaitingHangupAfterAnswer = false
+            hangupDispatchedForCurrentCall = true
+            executeEndCallWithRetry()
         }
     }
 
@@ -393,6 +697,7 @@ class DualSimMonitorService : Service() {
     companion object {
         private const val CHANNEL_ID = "simguard_monitor_channel"
         private const val NOTIFICATION_ID = 2001
+        private const val FALLBACK_DEBOUNCE_MS = 160L
         const val ACTION_START = "com.simwall.callfilter.action.START"
         const val ACTION_STOP = "com.simwall.callfilter.action.STOP"
 

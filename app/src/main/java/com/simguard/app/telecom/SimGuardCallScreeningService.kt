@@ -16,10 +16,10 @@ import com.simguard.app.domain.PhoneNumberMatcher
 import java.util.UUID
 
 /**
- * Primary zero-ring CallScreeningService for SimGuard.
+ * Primary zero-ring CallScreeningService for SimWall.
  * Evaluates incoming calls per SIM / eSIM before the phone rings whenever the SIM can be resolved,
- * and hands off to [DualSimMonitorService] when an OEM hides the SIM handle until ringing starts
- * or when Anti-Voicemail (answer & hangup) is enabled.
+ * and hands off safely to [DualSimMonitorService] when an OEM hides the SIM handle until ringing
+ * starts or when Anti-Voicemail (answer & hangup) is enabled.
  */
 class SimGuardCallScreeningService : CallScreeningService() {
 
@@ -63,8 +63,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
         val sim = resolved.sim
         if (sim == null) {
             // Could not determine which SIM received this call before ringing.
-            // Hand off to DualSimMonitorService so its per-SIM TelephonyCallback evaluates the call
-            // the instant the specific subscriptionId enters CALL_STATE_RINGING!
+            // Hand off to DualSimMonitorService (PHONE_STATE broadcast extras + debounced per-SIM callbacks).
             if (repo.dualSimFallbackEnabled.value && app.callStateCoordinator.isMonitorRunning.value) {
                 app.callStateCoordinator.setPendingCall(
                     PendingScreenedCall(
@@ -77,6 +76,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
                     )
                 )
             } else {
+                app.callStateCoordinator.markCallHandledIfNew(rawNumber, isPrivate)
                 repo.recordCall(
                     CallLogEntry(
                         id = UUID.randomUUID().toString(),
@@ -107,6 +107,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
         )
 
         if (!decision.shouldBlock) {
+            app.callStateCoordinator.markCallHandledIfNew(rawNumber, isPrivate)
             repo.recordCall(
                 CallLogEntry(
                     id = UUID.randomUUID().toString(),
@@ -146,8 +147,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
                     antiVoicemailReason = decision.reason
                 )
             )
-            // Let Telecom proceed briefly so DualSimMonitorService immediately answers & hangs up
-            // without sending the caller to carrier voicemail.
+            // Let Telecom proceed silenced so DualSimMonitorService immediately answers & hangs up
             val response = CallResponse.Builder()
                 .setDisallowCall(false)
                 .setSilenceCall(true)
@@ -157,6 +157,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
         }
 
         // Standard instant reject / hangup without ringing
+        app.callStateCoordinator.markCallHandledIfNew(rawNumber, isPrivate)
         val rejectResponse = CallResponse.Builder()
             .setDisallowCall(true)
             .setRejectCall(true)

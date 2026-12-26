@@ -41,6 +41,15 @@ private data class ChangelogRelease(
 
 private val SimWallChangelog = listOf(
     ChangelogRelease(
+        version = "v1.1.1",
+        date = "26 dic 2026",
+        highlights = listOf(
+            "Corrección crítica para teléfonos Samsung Dual-SIM/eSIM: se evitó que la SIM física (Slot 1) consumiera por error el bloqueo Anti-buzón de la eSIM (Slot 2).",
+            "Detección mejorada de SIM mediante PhoneAccount, extras nativos de PHONE_STATE y ventana anti-colisión en callbacks Dual-SIM.",
+            "Anti-buzón más confiable en VoLTE: espera confirmación de contestado (OFFHOOK) con reintento automático de colgado."
+        )
+    ),
+    ChangelogRelease(
         version = "v1.1.0",
         date = "26 dic 2026",
         highlights = listOf(
@@ -66,7 +75,7 @@ private val SimWallChangelog = listOf(
     )
 )
 
-const val SIMWALL_VERSION_LABEL = "v1.1.0"
+const val SIMWALL_VERSION_LABEL = "v1.1.1"
 const val SIMWALL_RELEASE_DATE = "26 dic 2026"
 
 @OptIn(ExperimentalMaterial3Api::class)
