@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +32,7 @@ class MainActivity : ComponentActivity() {
     private var hasCallScreeningRole by mutableStateOf(false)
     private var hasRequiredPermissions by mutableStateOf(false)
     private var isIgnoringBatteryOptimizations by mutableStateOf(true)
+    private var askedPermissionsOnce = false
 
     private val roleLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -42,17 +42,27 @@ class MainActivity : ComponentActivity() {
 
     private val permissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) {
+    ) { results ->
         refreshSystemState()
         syncMonitorService()
+        val anyCoreDeniedPermanently = corePermissions().any { perm ->
+            results[perm] == false &&
+                ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED &&
+                !shouldShowRequestPermissionRationale(perm)
+        }
+        if (anyCoreDeniedPermanently && askedPermissionsOnce) {
+            openAppDetailsSettings()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
+        // Automatic edge-to-edge adapts status & navigation bar icon contrast to light/dark system theme
+        enableEdgeToEdge()
+        // Allow our Material 3 NavigationBar surface color to extend cleanly behind the navigation bar
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
 
         app = application as SimGuardApp
         refreshSystemState()
@@ -120,6 +130,12 @@ class MainActivity : ComponentActivity() {
         refreshSystemState()
     }
 
+    private fun corePermissions(): List<String> = listOf(
+        Manifest.permission.READ_PHONE_STATE,
+        Manifest.permission.READ_CONTACTS,
+        Manifest.permission.ANSWER_PHONE_CALLS
+    )
+
     private fun requiredPermissions(): Array<String> {
         val perms = mutableListOf(
             Manifest.permission.READ_PHONE_STATE,
@@ -137,12 +153,7 @@ class MainActivity : ComponentActivity() {
         val roleManager = getSystemService(Context.ROLE_SERVICE) as RoleManager
         hasCallScreeningRole = roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
 
-        val corePermissions = listOf(
-            Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.ANSWER_PHONE_CALLS
-        )
-        hasRequiredPermissions = corePermissions.all { perm ->
+        hasRequiredPermissions = corePermissions().all { perm ->
             ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
         }
 
@@ -154,9 +165,18 @@ class MainActivity : ComponentActivity() {
         detectedSims = sims
     }
 
+    private fun openAppDetailsSettings() {
+        val appDetailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+        }
+        if (appDetailsIntent.resolveActivity(packageManager) != null) {
+            startActivity(appDetailsIntent)
+        } else {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
     private fun openBatterySettings() {
-        // Open SimWall's own App Info screen directly so the user can tap Battery -> Unrestricted
-        // (and Autostart on MIUI/HyperOS/Samsung) without needing restricted Play Store permissions.
         val appDetailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.fromParts("package", packageName, null)
         }
@@ -178,7 +198,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestAllPermissions() {
-        permissionsLauncher.launch(requiredPermissions())
+        val missing = requiredPermissions().filter { perm ->
+            ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            refreshSystemState()
+            return
+        }
+        val allPermanentlyDenied = askedPermissionsOnce && missing.none { shouldShowRequestPermissionRationale(it) }
+        if (allPermanentlyDenied) {
+            openAppDetailsSettings()
+        } else {
+            askedPermissionsOnce = true
+            permissionsLauncher.launch(missing.toTypedArray())
+        }
     }
 
     private fun syncMonitorService() {

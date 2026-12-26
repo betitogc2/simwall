@@ -1,8 +1,15 @@
 package com.simguard.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,27 +18,30 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
@@ -42,8 +52,7 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -62,6 +71,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,8 +83,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.simguard.app.domain.BlockAction
 import com.simguard.app.domain.CallLogEntry
@@ -84,15 +98,10 @@ import com.simguard.app.domain.NumberRuleType
 import com.simguard.app.domain.SimInfoUi
 import com.simguard.app.domain.SimRule
 import com.simguard.app.domain.SimSchedule
-import com.simguard.app.ui.theme.AmberWarn
-import com.simguard.app.ui.theme.BgDark
-import com.simguard.app.ui.theme.CardDark
-import com.simguard.app.ui.theme.CardVariant
-import com.simguard.app.ui.theme.CoralBlock
-import com.simguard.app.ui.theme.EmeraldOk
-import com.simguard.app.ui.theme.SkyAccent
-import com.simguard.app.ui.theme.TextHigh
-import com.simguard.app.ui.theme.TextMuted
+import com.simguard.app.ui.theme.AppTheme
+import com.simguard.app.ui.theme.FastEaseOut
+import com.simguard.app.ui.theme.rememberReducedMotion
+import com.simguard.app.ui.theme.tactilePressScale
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -103,6 +112,7 @@ private enum class MainTab(val title: String) {
     HISTORY("Historial")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SimGuardScreen(
     sims: List<SimInfoUi>,
@@ -128,18 +138,71 @@ fun SimGuardScreen(
     onRemoveNumberRule: (String) -> Unit,
     onClearHistory: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val reducedMotion = rememberReducedMotion()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddRuleDialog by remember { mutableStateOf(false) }
+    var showAboutSheet by remember { mutableStateOf(false) }
     var prefillNumber by remember { mutableStateOf("") }
     var prefillType by remember { mutableStateOf(NumberRuleType.WHITELIST) }
     var prefillSubId by remember { mutableStateOf<Int?>(null) }
 
     val tabs = MainTab.entries
+    val isFullyProtected = masterEnabled &&
+        hasCallScreeningRole &&
+        hasRequiredPermissions &&
+        isIgnoringBatteryOptimizations
 
     Scaffold(
-        containerColor = BgDark,
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = colorScheme.background,
+        topBar = {
+            TopAppBar(
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colorScheme.background,
+                    scrolledContainerColor = colorScheme.surfaceContainer,
+                    titleContentColor = colorScheme.onSurface,
+                    actionIconContentColor = colorScheme.onSurfaceVariant
+                ),
+                title = {
+                    Column {
+                        Text(
+                            text = "SimWall",
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Filtro por SIM física y eSIM",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
+                actions = {
+                    StatusPill(
+                        active = isFullyProtected,
+                        label = if (isFullyProtected) "Protegido" else "Configurar"
+                    )
+                    IconButton(onClick = { showAboutSheet = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = "Acerca de, novedades y créditos"
+                        )
+                    }
+                }
+            )
+        },
         floatingActionButton = {
             if (selectedTab == 1) {
+                val fabInteraction = remember { MutableInteractionSource() }
                 FloatingActionButton(
                     onClick = {
                         prefillNumber = ""
@@ -147,8 +210,10 @@ fun SimGuardScreen(
                         prefillSubId = null
                         showAddRuleDialog = true
                     },
-                    containerColor = SkyAccent,
-                    contentColor = Color(0xFF031926)
+                    interactionSource = fabInteraction,
+                    containerColor = colorScheme.primary,
+                    contentColor = colorScheme.onPrimary,
+                    modifier = Modifier.tactilePressScale(fabInteraction, reducedMotion = reducedMotion)
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = "Agregar número")
                 }
@@ -156,9 +221,8 @@ fun SimGuardScreen(
         },
         bottomBar = {
             NavigationBar(
-                containerColor = CardDark,
-                tonalElevation = 0.dp,
-                modifier = Modifier.navigationBarsPadding()
+                containerColor = colorScheme.surfaceContainer,
+                tonalElevation = 0.dp
             ) {
                 tabs.forEachIndexed { index, tab ->
                     val icon = when (tab) {
@@ -172,57 +236,25 @@ fun SimGuardScreen(
                         icon = { Icon(icon, contentDescription = tab.title) },
                         label = { Text(tab.title) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = SkyAccent,
-                            selectedTextColor = SkyAccent,
-                            unselectedIconColor = TextMuted,
-                            unselectedTextColor = TextMuted,
-                            indicatorColor = SkyAccent.copy(alpha = 0.16f)
+                            selectedIconColor = colorScheme.onPrimaryContainer,
+                            selectedTextColor = colorScheme.primary,
+                            unselectedIconColor = colorScheme.onSurfaceVariant,
+                            unselectedTextColor = colorScheme.onSurfaceVariant,
+                            indicatorColor = colorScheme.primaryContainer
                         )
                     )
                 }
             }
         }
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
-            // Top bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(
-                        text = "SimWall",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = TextHigh
-                    )
-                    Text(
-                        text = "Filtro independiente por SIM física y eSIM",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted
-                    )
-                }
-
-                StatusPill(
-                    active = masterEnabled && hasCallScreeningRole && hasRequiredPermissions && isIgnoringBatteryOptimizations,
-                    label = if (masterEnabled && hasCallScreeningRole && hasRequiredPermissions && isIgnoringBatteryOptimizations) {
-                        "Protegido"
-                    } else {
-                        "Configurar"
-                    }
-                )
-            }
-
             when (selectedTab) {
                 0 -> LinesTabContent(
+                    contentPadding = innerPadding,
                     sims = sims,
                     simRules = simRules,
                     masterEnabled = masterEnabled,
@@ -232,6 +264,7 @@ fun SimGuardScreen(
                     hasCallScreeningRole = hasCallScreeningRole,
                     hasRequiredPermissions = hasRequiredPermissions,
                     isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
+                    reducedMotion = reducedMotion,
                     onRequestCallScreeningRole = onRequestCallScreeningRole,
                     onRequestPermissions = onRequestPermissions,
                     onOpenBatterySettings = onOpenBatterySettings,
@@ -239,16 +272,19 @@ fun SimGuardScreen(
                     onToggleMaster = onToggleMaster,
                     onToggleNotifyOnBlocked = onToggleNotifyOnBlocked,
                     onToggleDualSimFallback = onToggleDualSimFallback,
-                    onUpdateSimRule = onUpdateSimRule
+                    onUpdateSimRule = onUpdateSimRule,
+                    onOpenAbout = { showAboutSheet = true }
                 )
 
                 1 -> ListsTabContent(
+                    contentPadding = innerPadding,
                     sims = sims,
                     rules = numberRules,
                     onDeleteRule = onRemoveNumberRule
                 )
 
                 2 -> HistoryTabContent(
+                    contentPadding = innerPadding,
                     history = callHistory,
                     onQuickAddRule = { number, type, subId ->
                         prefillNumber = number
@@ -275,10 +311,15 @@ fun SimGuardScreen(
             }
         )
     }
+
+    if (showAboutSheet) {
+        AboutChangelogSheet(onDismiss = { showAboutSheet = false })
+    }
 }
 
 @Composable
 private fun LinesTabContent(
+    contentPadding: PaddingValues,
     sims: List<SimInfoUi>,
     simRules: Map<Int, SimRule>,
     masterEnabled: Boolean,
@@ -288,6 +329,7 @@ private fun LinesTabContent(
     hasCallScreeningRole: Boolean,
     hasRequiredPermissions: Boolean,
     isIgnoringBatteryOptimizations: Boolean,
+    reducedMotion: Boolean,
     onRequestCallScreeningRole: () -> Unit,
     onRequestPermissions: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -295,20 +337,28 @@ private fun LinesTabContent(
     onToggleMaster: (Boolean) -> Unit,
     onToggleNotifyOnBlocked: (Boolean) -> Unit,
     onToggleDualSimFallback: (Boolean) -> Unit,
-    onUpdateSimRule: (SimRule) -> Unit
+    onUpdateSimRule: (SimRule) -> Unit,
+    onOpenAbout: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AppTheme.semantic
+
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            top = contentPadding.calculateTopPadding() + 8.dp,
+            bottom = contentPadding.calculateBottomPadding() + 20.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         // Guided setup card if permissions or Call Screening Role are missing
         if (!hasCallScreeningRole || !hasRequiredPermissions) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = AmberWarn.copy(alpha = 0.12f)),
-                    border = BorderStroke(1.dp, AmberWarn.copy(alpha = 0.45f)),
+            item(key = "setup_banner", contentType = "banner") {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = semantic.warningContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -316,22 +366,22 @@ private fun LinesTabContent(
                             Icon(
                                 imageVector = Icons.Rounded.WarningAmber,
                                 contentDescription = null,
-                                tint = AmberWarn,
-                                modifier = Modifier.size(22.dp)
+                                tint = semantic.onWarningContainer,
+                                modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Completa la activación inicial",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = TextHigh
+                                color = semantic.onWarningContainer
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Para filtrar llamadas por SIM/eSIM sin cambiar tu app de Teléfono, activa el rol de filtro de llamadas y concede los permisos de teléfono y contactos.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextMuted
+                            color = semantic.onWarningContainer.copy(alpha = 0.88f)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -339,21 +389,27 @@ private fun LinesTabContent(
                                 Button(
                                     onClick = onRequestCallScreeningRole,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = AmberWarn,
-                                        contentColor = Color(0xFF1A1200)
+                                        containerColor = semantic.warning,
+                                        contentColor = semantic.onWarning
                                     ),
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
-                                    Text("Activar filtro", fontWeight = FontWeight.SemiBold)
+                                    Text("Activar filtro", style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                             if (!hasRequiredPermissions) {
                                 OutlinedButton(
                                     onClick = onRequestPermissions,
-                                    border = BorderStroke(1.dp, AmberWarn),
-                                    shape = RoundedCornerShape(10.dp)
+                                    border = BorderStroke(1.dp, semantic.onWarningContainer.copy(alpha = 0.55f)),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
-                                    Text("Dar permisos", color = AmberWarn)
+                                    Text(
+                                        text = "Dar permisos",
+                                        color = semantic.onWarningContainer,
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
                                 }
                             }
                         }
@@ -364,291 +420,215 @@ private fun LinesTabContent(
 
         // Live alert banner if Android battery optimization is still restricting SimWall
         if (!isIgnoringBatteryOptimizations) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = CoralBlock.copy(alpha = 0.12f)),
-                    border = BorderStroke(1.dp, CoralBlock.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.BatteryAlert,
-                                contentDescription = null,
-                                tint = CoralBlock,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Protección de batería pendiente",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = TextHigh
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Android puede cerrar el Monitor Dual-SIM en segundo plano. Toca el botón y elige Batería → Sin restricciones para que SimWall proteja tus líneas siempre.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextMuted
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(
-                            onClick = onOpenBatterySettings,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CoralBlock,
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Quitar restricción de batería", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
+            item(key = "battery_banner", contentType = "banner") {
+                AlertBanner(
+                    icon = Icons.Rounded.BatteryAlert,
+                    containerColor = colorScheme.errorContainer,
+                    contentColor = colorScheme.onErrorContainer,
+                    actionContainerColor = colorScheme.error,
+                    actionContentColor = colorScheme.onError,
+                    title = "Protección de batería pendiente",
+                    message = "Android puede cerrar el Monitor Dual-SIM en segundo plano. Toca el botón y elige Batería → Sin restricciones para proteger tus líneas siempre.",
+                    actionLabel = "Quitar restricción de batería",
+                    onAction = onOpenBatterySettings
+                )
             }
         }
 
         // Global controls card
-        item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = CardDark),
-                border = BorderStroke(1.dp, CardVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Shield,
-                                contentDescription = null,
-                                tint = if (masterEnabled) EmeraldOk else TextMuted,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Protección general",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextHigh
-                                )
-                                Text(
-                                    text = if (masterEnabled) "Filtrando según las reglas de cada SIM" else "Pausado temporalmente",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextMuted
-                                )
-                            }
-                        }
-                        Switch(
-                            checked = masterEnabled,
-                            onCheckedChange = onToggleMaster,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = EmeraldOk
-                            )
-                        )
-                    }
+        item(key = "global_controls", contentType = "settings_card") {
+            SectionCard {
+                SettingSwitchRow(
+                    icon = Icons.Rounded.Shield,
+                    iconTint = if (masterEnabled) semantic.success else colorScheme.onSurfaceVariant,
+                    title = "Protección general",
+                    subtitle = if (masterEnabled) "Filtrando según las reglas de cada SIM" else "Pausado temporalmente",
+                    checked = masterEnabled,
+                    checkedTrackColor = semantic.success,
+                    checkedThumbColor = semantic.onSuccess,
+                    onCheckedChange = onToggleMaster
+                )
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 12.dp),
-                        color = CardVariant
-                    )
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = colorScheme.outlineVariant
+                )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Monitor Dual-SIM en segundo plano",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = TextHigh
-                            )
-                            Text(
-                                text = if (isMonitorRunning) {
-                                    "Activo • Detecta SIM física y eSIM incluso si el sistema oculta el slot"
-                                } else {
-                                    "Recomendado en Dual-SIM y necesario para modo Anti-buzón"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextMuted
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Switch(
-                            checked = dualSimFallbackEnabled,
-                            onCheckedChange = onToggleDualSimFallback,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = SkyAccent
-                            )
-                        )
-                    }
+                SettingSwitchRow(
+                    icon = Icons.Rounded.SimCard,
+                    iconTint = if (dualSimFallbackEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+                    title = "Monitor Dual-SIM en segundo plano",
+                    subtitle = if (isMonitorRunning) {
+                        "Activo • Detecta SIM física y eSIM incluso si el sistema oculta el slot"
+                    } else {
+                        "Recomendado en Dual-SIM y necesario para modo Anti-buzón"
+                    },
+                    checked = dualSimFallbackEnabled,
+                    checkedTrackColor = colorScheme.primary,
+                    checkedThumbColor = colorScheme.onPrimary,
+                    onCheckedChange = onToggleDualSimFallback
+                )
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 12.dp),
-                        color = CardVariant
-                    )
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = colorScheme.outlineVariant
+                )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Notificar llamadas bloqueadas",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = TextHigh
-                            )
-                            Text(
-                                text = "Muestra un aviso discreto indicando qué línea bloqueó",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextMuted
-                            )
-                        }
-                        Switch(
-                            checked = notifyOnBlocked,
-                            onCheckedChange = onToggleNotifyOnBlocked,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = SkyAccent
-                            )
-                        )
-                    }
-                }
+                SettingSwitchRow(
+                    icon = Icons.Rounded.NotificationsActive,
+                    iconTint = if (notifyOnBlocked) colorScheme.primary else colorScheme.onSurfaceVariant,
+                    title = "Notificar llamadas bloqueadas",
+                    subtitle = "Muestra un aviso discreto indicando qué línea bloqueó",
+                    checked = notifyOnBlocked,
+                    checkedTrackColor = colorScheme.primary,
+                    checkedThumbColor = colorScheme.onPrimary,
+                    onCheckedChange = onToggleNotifyOnBlocked
+                )
             }
         }
 
         // Section header for detected SIMs
-        item {
+        item(key = "sims_header", contentType = "section_header") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = "Tus líneas detectadas (${sims.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = TextHigh
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    color = colorScheme.onSurface
                 )
                 TextButton(onClick = onRefreshSims) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "Actualizar SIMs",
                         modifier = Modifier.size(16.dp),
-                        tint = SkyAccent
+                        tint = colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Actualizar", color = SkyAccent)
+                    Text("Actualizar", color = colorScheme.primary)
                 }
             }
         }
 
         if (sims.isEmpty()) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = CardDark),
-                    border = BorderStroke(1.dp, CardVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+            item(key = "empty_sims", contentType = "empty_state") {
+                SectionCard {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp),
+                            .padding(vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SimCard,
                             contentDescription = null,
-                            tint = TextMuted,
-                            modifier = Modifier.size(36.dp)
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(34.dp)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "No se detectaron tarjetas SIM activas",
                             style = MaterialTheme.typography.titleSmall,
-                            color = TextHigh
+                            color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Concede el permiso de Teléfono y toca Actualizar para configurar tu SIM física y tu eSIM por separado.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextMuted,
+                            color = colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
             }
         } else {
-            items(sims, key = { it.subscriptionId }) { sim ->
+            items(
+                items = sims,
+                key = { it.subscriptionId },
+                contentType = { "sim_card" }
+            ) { sim ->
                 val rule = simRules[sim.subscriptionId] ?: SimRule.smartDefault(sim)
                 SimLineCard(
                     sim = sim,
                     rule = rule,
+                    reducedMotion = reducedMotion,
                     onRuleChange = onUpdateSimRule
                 )
             }
         }
 
         // Carrier voicemail tip
-        item {
-            Card(
+        item(key = "voicemail_tip", contentType = "tip_card") {
+            Surface(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = CardDark),
-                border = BorderStroke(1.dp, CardVariant),
+                color = colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "Tip sobre el buzón de voz",
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = SkyAccent
+                        color = colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Con \"Rechazar / colgar\" la llamada se corta sin sonar; si tu operador desvía al buzón al colgar, activa \"Anti-buzón\" (contesta y cuelga al instante) o desactiva el desvío por ocupado marcando ##67# desde tu línea personal.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
 
-        // Credits footer
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+        // Homologated Credits, Version & Changelog Footer
+        item(key = "credits_footer", contentType = "footer") {
+            Surface(
+                onClick = onOpenAbout,
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "SimWall v1.0.1",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextMuted
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Creada por betitogc2 • Desarrollada con IA",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextMuted.copy(alpha = 0.78f)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "SimWall $SIMWALL_VERSION_LABEL • $SIMWALL_RELEASE_DATE",
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            color = colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Creada por betitogc2 • Desarrollada con IA",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Novedades",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colorScheme.primary
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = "Abrir novedades y créditos",
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -659,239 +639,246 @@ private fun LinesTabContent(
 private fun SimLineCard(
     sim: SimInfoUi,
     rule: SimRule,
+    reducedMotion: Boolean,
     onRuleChange: (SimRule) -> Unit
 ) {
-    val badgeColor = if (sim.isEmbedded) SkyAccent else EmeraldOk
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AppTheme.semantic
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = CardDark),
-        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            // Header row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = sim.displayName.ifBlank { sim.carrierName.ifBlank { "Línea ${sim.slotIndex + 1}" } },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = TextHigh
-                    )
-                    val subtitleParts = buildList {
-                        if (sim.carrierName.isNotBlank()) add(sim.carrierName)
-                        add("Slot ${sim.slotIndex + 1}")
-                        if (!sim.phoneNumber.isNullOrBlank()) add(sim.phoneNumber)
-                    }
-                    Text(
-                        text = subtitleParts.joinToString(" • "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted
-                    )
-                }
+    val badgeContainer = if (sim.isEmbedded) colorScheme.primaryContainer else semantic.successContainer
+    val badgeContent = if (sim.isEmbedded) colorScheme.onPrimaryContainer else semantic.onSuccessContainer
 
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = badgeColor.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.6f))
-                ) {
-                    Text(
-                        text = sim.typeBadge,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeColor,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
+    SectionCard {
+        // Header row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = sim.displayName.ifBlank { sim.carrierName.ifBlank { "Línea ${sim.slotIndex + 1}" } },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colorScheme.onSurface
+                )
+                val subtitleParts = buildList {
+                    if (sim.carrierName.isNotBlank()) add(sim.carrierName)
+                    add("Slot ${sim.slotIndex + 1}")
+                    if (!sim.phoneNumber.isNullOrBlank()) add(sim.phoneNumber)
                 }
+                Text(
+                    text = subtitleParts.joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = colorScheme.onSurfaceVariant
+                )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
-            // Filter Mode chips
-            Text(
-                text = "Modo de filtrado",
-                style = MaterialTheme.typography.labelLarge,
-                color = TextHigh,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = badgeContainer
             ) {
-                FilterMode.entries.forEach { mode ->
-                    val selected = rule.mode == mode
-                    val chipColor = when (mode) {
-                        FilterMode.ALLOW_ALL -> SkyAccent
-                        FilterMode.CONTACTS_ONLY -> EmeraldOk
-                        FilterMode.BLOCK_ALL -> CoralBlock
-                    }
-                    FilterChip(
+                Text(
+                    text = sim.typeBadge,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = badgeContent,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Filter Mode chips
+        Text(
+            text = "Modo de filtrado",
+            style = MaterialTheme.typography.labelLarge,
+            color = colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterMode.entries.forEach { mode ->
+                val selected = rule.mode == mode
+                val (selectedBg, selectedFg, selectedBorder) = when (mode) {
+                    FilterMode.ALLOW_ALL -> Triple(colorScheme.primaryContainer, colorScheme.onPrimaryContainer, colorScheme.primary)
+                    FilterMode.CONTACTS_ONLY -> Triple(semantic.successContainer, semantic.onSuccessContainer, semantic.success)
+                    FilterMode.BLOCK_ALL -> Triple(colorScheme.errorContainer, colorScheme.onErrorContainer, colorScheme.error)
+                }
+                FilterChip(
+                    selected = selected,
+                    onClick = { onRuleChange(rule.copy(mode = mode)) },
+                    label = { Text(mode.label) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = selectedBg,
+                        selectedLabelColor = selectedFg,
+                        containerColor = colorScheme.surfaceContainer,
+                        labelColor = colorScheme.onSurfaceVariant
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
                         selected = selected,
-                        onClick = { onRuleChange(rule.copy(mode = mode)) },
-                        label = { Text(mode.label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = chipColor.copy(alpha = 0.2f),
-                            selectedLabelColor = chipColor,
-                            containerColor = CardVariant,
-                            labelColor = TextMuted
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selected,
-                            borderColor = Color.Transparent,
-                            selectedBorderColor = chipColor
-                        )
-                    )
-                }
-            }
-            Text(
-                text = rule.mode.shortDescription,
-                style = MaterialTheme.typography.bodySmall,
-                color = TextMuted
-            )
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 12.dp),
-                color = CardVariant
-            )
-
-            // Private/hidden numbers toggle per SIM
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Bloquear números privados/ocultos",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = TextHigh
-                    )
-                    Text(
-                        text = if (rule.blockPrivateNumbers) "Ocultos bloqueados en esta línea" else "Ocultos permitidos en esta línea",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted
-                    )
-                }
-                Switch(
-                    checked = rule.blockPrivateNumbers,
-                    onCheckedChange = { onRuleChange(rule.copy(blockPrivateNumbers = it)) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = CoralBlock
+                        borderColor = colorScheme.outlineVariant,
+                        selectedBorderColor = selectedBorder
                     )
                 )
             }
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = rule.mode.shortDescription,
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurfaceVariant
+        )
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 12.dp),
-                color = CardVariant
-            )
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 12.dp),
+            color = colorScheme.outlineVariant
+        )
 
-            // Block Action selector
-            Text(
-                text = "Acción al bloquear",
-                style = MaterialTheme.typography.labelLarge,
-                color = TextHigh,
-                fontWeight = FontWeight.SemiBold
+        // Private/hidden numbers toggle per SIM
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Bloquear números privados/ocultos",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colorScheme.onSurface
+                )
+                Text(
+                    text = if (rule.blockPrivateNumbers) "Ocultos bloqueados en esta línea" else "Ocultos permitidos en esta línea",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Switch(
+                checked = rule.blockPrivateNumbers,
+                onCheckedChange = { onRuleChange(rule.copy(blockPrivateNumbers = it)) },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = colorScheme.onError,
+                    checkedTrackColor = colorScheme.error
+                )
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                BlockAction.entries.forEach { action ->
-                    val selected = rule.blockAction == action
-                    FilterChip(
+        }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 12.dp),
+            color = colorScheme.outlineVariant
+        )
+
+        // Block Action selector
+        Text(
+            text = "Acción al bloquear",
+            style = MaterialTheme.typography.labelLarge,
+            color = colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            BlockAction.entries.forEach { action ->
+                val selected = rule.blockAction == action
+                FilterChip(
+                    selected = selected,
+                    onClick = { onRuleChange(rule.copy(blockAction = action)) },
+                    label = { Text(action.label) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = colorScheme.errorContainer,
+                        selectedLabelColor = colorScheme.onErrorContainer,
+                        containerColor = colorScheme.surfaceContainer,
+                        labelColor = colorScheme.onSurfaceVariant
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
                         selected = selected,
-                        onClick = { onRuleChange(rule.copy(blockAction = action)) },
-                        label = { Text(action.label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = CoralBlock.copy(alpha = 0.2f),
-                            selectedLabelColor = CoralBlock,
-                            containerColor = CardVariant,
-                            labelColor = TextMuted
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selected,
-                            borderColor = Color.Transparent,
-                            selectedBorderColor = CoralBlock
-                        )
+                        borderColor = colorScheme.outlineVariant,
+                        selectedBorderColor = colorScheme.error
                     )
-                }
+                )
             }
-            Text(
-                text = rule.blockAction.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = TextMuted
-            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = rule.blockAction.description,
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurfaceVariant
+        )
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 12.dp),
-                color = CardVariant
-            )
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 12.dp),
+            color = colorScheme.outlineVariant
+        )
 
-            // Schedule section per SIM
+        // Schedule section per SIM
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.weight(1f)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Schedule,
-                        contentDescription = null,
-                        tint = if (rule.schedule.enabled) AmberWarn else TextMuted,
-                        modifier = Modifier.size(20.dp)
+                Icon(
+                    imageVector = Icons.Rounded.Schedule,
+                    contentDescription = null,
+                    tint = if (rule.schedule.enabled) semantic.warning else colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "Horario activo",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "Horario activo",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = TextHigh
-                        )
-                        Text(
-                            text = if (rule.schedule.enabled) {
-                                "Fuera de horario cambia a: ${rule.schedule.outsideScheduleMode.label}"
-                            } else {
-                                "Ej. bloquear tu eSIM de trabajo fuera de horario laboral"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextMuted
-                        )
-                    }
+                    Text(
+                        text = if (rule.schedule.enabled) {
+                            "Fuera de horario: ${rule.schedule.outsideScheduleMode.label}"
+                        } else {
+                            "Ej. bloquear tu eSIM de trabajo fuera de horario laboral"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant
+                    )
                 }
-                Switch(
-                    checked = rule.schedule.enabled,
-                    onCheckedChange = { enabled ->
-                        onRuleChange(rule.copy(schedule = rule.schedule.copy(enabled = enabled)))
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = AmberWarn
-                    )
-                )
             }
+            Spacer(modifier = Modifier.width(12.dp))
+            Switch(
+                checked = rule.schedule.enabled,
+                onCheckedChange = { enabled ->
+                    onRuleChange(rule.copy(schedule = rule.schedule.copy(enabled = enabled)))
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = semantic.onWarning,
+                    checkedTrackColor = semantic.warning
+                )
+            )
+        }
 
-            AnimatedVisibility(visible = rule.schedule.enabled) {
-                ScheduleEditor(
-                    schedule = rule.schedule,
-                    onChange = { updated -> onRuleChange(rule.copy(schedule = updated)) }
-                )
-            }
+        val duration = if (reducedMotion) 0 else 180
+        AnimatedVisibility(
+            visible = rule.schedule.enabled,
+            enter = fadeIn(tween(duration, easing = FastEaseOut)) + expandVertically(tween(duration, easing = FastEaseOut)),
+            exit = fadeOut(tween(duration)) + shrinkVertically(tween(duration))
+        ) {
+            ScheduleEditor(
+                schedule = rule.schedule,
+                onChange = { updated -> onRuleChange(rule.copy(schedule = updated)) }
+            )
         }
     }
 }
@@ -902,20 +889,24 @@ private fun ScheduleEditor(
     schedule: SimSchedule,
     onChange: (SimSchedule) -> Unit
 ) {
-    val dayLabels = listOf(1 to "L", 2 to "M", 3 to "X", 4 to "J", 5 to "V", 6 to "S", 7 to "D")
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AppTheme.semantic
+    val dayLabels = remember {
+        listOf(1 to "L", 2 to "M", 3 to "X", 4 to "J", 5 to "V", 6 to "S", 7 to "D")
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(BgDark)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colorScheme.surfaceContainer)
             .padding(12.dp)
     ) {
         Text(
-            text = "Días en horario normal:",
+            text = "Días en horario normal",
             style = MaterialTheme.typography.labelMedium,
-            color = TextMuted
+            color = colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(6.dp))
         Row(
@@ -934,16 +925,16 @@ private fun ScheduleEditor(
                     label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.weight(1f),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = AmberWarn.copy(alpha = 0.25f),
-                        selectedLabelColor = AmberWarn,
-                        containerColor = CardVariant,
-                        labelColor = TextMuted
+                        selectedContainerColor = semantic.warningContainer,
+                        selectedLabelColor = semantic.onWarningContainer,
+                        containerColor = colorScheme.surfaceContainerLow,
+                        labelColor = colorScheme.onSurfaceVariant
                     ),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = active,
-                        borderColor = Color.Transparent,
-                        selectedBorderColor = AmberWarn
+                        borderColor = colorScheme.outlineVariant,
+                        selectedBorderColor = semantic.warning
                     )
                 )
             }
@@ -971,9 +962,9 @@ private fun ScheduleEditor(
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
-            text = "Modo fuera de horario:",
+            text = "Modo fuera de horario",
             style = MaterialTheme.typography.labelMedium,
-            color = TextMuted
+            color = colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -984,10 +975,16 @@ private fun ScheduleEditor(
                     onClick = { onChange(schedule.copy(outsideScheduleMode = mode)) },
                     label = { Text(mode.label) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = CoralBlock.copy(alpha = 0.2f),
-                        selectedLabelColor = CoralBlock,
-                        containerColor = CardVariant,
-                        labelColor = TextMuted
+                        selectedContainerColor = colorScheme.errorContainer,
+                        selectedLabelColor = colorScheme.onErrorContainer,
+                        containerColor = colorScheme.surfaceContainerLow,
+                        labelColor = colorScheme.onSurfaceVariant
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = selected,
+                        borderColor = colorScheme.outlineVariant,
+                        selectedBorderColor = colorScheme.error
                     )
                 )
             }
@@ -1001,20 +998,20 @@ private fun HourStepper(
     hour: Int,
     onHourChange: (Int) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { onHourChange((hour + 23) % 24) }) {
-                Text("-", color = AmberWarn, fontWeight = FontWeight.Bold)
+                Text("-", color = colorScheme.primary, fontWeight = FontWeight.Bold)
             }
             Text(
                 text = "%02d:00".format(hour),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = TextHigh
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                color = colorScheme.onSurface
             )
             TextButton(onClick = { onHourChange((hour + 1) % 24) }) {
-                Text("+", color = AmberWarn, fontWeight = FontWeight.Bold)
+                Text("+", color = colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1022,10 +1019,14 @@ private fun HourStepper(
 
 @Composable
 private fun ListsTabContent(
+    contentPadding: PaddingValues,
     sims: List<SimInfoUi>,
     rules: List<NumberRule>,
     onDeleteRule: (String) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AppTheme.semantic
+
     var filterType by remember { mutableStateOf<NumberRuleType?>(null) }
     val filtered = remember(rules, filterType) {
         if (filterType == null) rules else rules.filter { it.type == filterType }
@@ -1034,21 +1035,34 @@ private fun ListsTabContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp)
+            .padding(
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                start = 20.dp,
+                end = 20.dp
+            )
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = filterType == null,
                 onClick = { filterType = null },
-                label = { Text("Todas (${rules.size})") }
+                label = {
+                    Text(
+                        text = "Todas (${rules.size})",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = colorScheme.primaryContainer,
+                    selectedLabelColor = colorScheme.onPrimaryContainer
+                )
             )
             FilterChip(
                 selected = filterType == NumberRuleType.WHITELIST,
                 onClick = { filterType = NumberRuleType.WHITELIST },
                 label = { Text("Blanca") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = EmeraldOk.copy(alpha = 0.2f),
-                    selectedLabelColor = EmeraldOk
+                    selectedContainerColor = semantic.successContainer,
+                    selectedLabelColor = semantic.onSuccessContainer
                 )
             )
             FilterChip(
@@ -1056,8 +1070,8 @@ private fun ListsTabContent(
                 onClick = { filterType = NumberRuleType.BLACKLIST },
                 label = { Text("Negra") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = CoralBlock.copy(alpha = 0.2f),
-                    selectedLabelColor = CoralBlock
+                    selectedContainerColor = colorScheme.errorContainer,
+                    selectedLabelColor = colorScheme.onErrorContainer
                 )
             )
         }
@@ -1066,26 +1080,28 @@ private fun ListsTabContent(
 
         if (filtered.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = contentPadding.calculateBottomPadding()),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         imageVector = Icons.Rounded.Security,
                         contentDescription = null,
-                        tint = TextMuted,
-                        modifier = Modifier.size(44.dp)
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(40.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "Sin números en la lista",
                         style = MaterialTheme.typography.titleSmall,
-                        color = TextHigh
+                        color = colorScheme.onSurface
                     )
                     Text(
                         text = "Toca + para permitir o bloquear un número específico en una o ambas SIMs.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted,
+                        color = colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
                     )
@@ -1094,10 +1110,15 @@ private fun ListsTabContent(
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 84.dp)
+                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 88.dp)
             ) {
-                items(filtered, key = { it.id }) { rule ->
-                    val color = if (rule.type == NumberRuleType.WHITELIST) EmeraldOk else CoralBlock
+                items(
+                    items = filtered,
+                    key = { it.id },
+                    contentType = { "number_rule" }
+                ) { rule ->
+                    val isWhitelist = rule.type == NumberRuleType.WHITELIST
+                    val tint = if (isWhitelist) semantic.success else colorScheme.error
                     val scopeLabel = if (rule.subscriptionId == null) {
                         "Todas las líneas"
                     } else {
@@ -1105,10 +1126,10 @@ private fun ListsTabContent(
                             ?: "SIM #${rule.subscriptionId}"
                     }
 
-                    Card(
+                    Surface(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardDark),
-                        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
+                        color = colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -1118,22 +1139,17 @@ private fun ListsTabContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = if (rule.type == NumberRuleType.WHITELIST) {
-                                    Icons.Rounded.CheckCircle
-                                } else {
-                                    Icons.Rounded.Block
-                                },
+                                imageVector = if (isWhitelist) Icons.Rounded.CheckCircle else Icons.Rounded.Block,
                                 contentDescription = null,
-                                tint = color,
-                                modifier = Modifier.size(24.dp)
+                                tint = tint,
+                                modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = rule.rawNumber,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextHigh
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = colorScheme.onSurface
                                 )
                                 val subtitle = buildList {
                                     if (rule.label.isNotBlank()) add(rule.label)
@@ -1143,14 +1159,14 @@ private fun ListsTabContent(
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextMuted
+                                    color = colorScheme.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { onDeleteRule(rule.id) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Delete,
                                     contentDescription = "Eliminar",
-                                    tint = TextMuted
+                                    tint = colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -1163,10 +1179,14 @@ private fun ListsTabContent(
 
 @Composable
 private fun HistoryTabContent(
+    contentPadding: PaddingValues,
     history: List<CallLogEntry>,
     onQuickAddRule: (number: String, type: NumberRuleType, subId: Int?) -> Unit,
     onClearHistory: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = AppTheme.semantic
+
     val blockedCount = remember(history) { history.count { it.outcome != CallOutcome.ALLOWED } }
     val allowedCount = remember(history) { history.count { it.outcome == CallOutcome.ALLOWED } }
     val dateFormatter = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.forLanguageTag("es-MX")) }
@@ -1174,7 +1194,11 @@ private fun HistoryTabContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp)
+            .padding(
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                start = 20.dp,
+                end = 20.dp
+            )
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1183,13 +1207,13 @@ private fun HistoryTabContent(
             SummaryStatCard(
                 label = "Bloqueadas",
                 count = blockedCount,
-                accent = CoralBlock,
+                accent = colorScheme.error,
                 modifier = Modifier.weight(1f)
             )
             SummaryStatCard(
                 label = "Permitidas",
                 count = allowedCount,
-                accent = EmeraldOk,
+                accent = semantic.success,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -1200,7 +1224,7 @@ private fun HistoryTabContent(
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(onClick = onClearHistory) {
-                    Text("Limpiar historial", color = TextMuted)
+                    Text("Limpiar historial", color = colorScheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -1209,26 +1233,28 @@ private fun HistoryTabContent(
 
         if (history.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = contentPadding.calculateBottomPadding()),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         imageVector = Icons.Rounded.History,
                         contentDescription = null,
-                        tint = TextMuted,
-                        modifier = Modifier.size(44.dp)
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(40.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "Aún no hay llamadas registradas",
                         style = MaterialTheme.typography.titleSmall,
-                        color = TextHigh
+                        color = colorScheme.onSurface
                     )
                     Text(
                         text = "Aquí verás cada llamada filtrada, si entró por tu SIM física o tu eSIM, y el motivo exacto.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted,
+                        color = colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
                     )
@@ -1237,16 +1263,22 @@ private fun HistoryTabContent(
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 20.dp)
             ) {
-                items(history, key = { it.id }) { entry ->
+                items(
+                    items = history,
+                    key = { it.id },
+                    contentType = { "call_log" }
+                ) { entry ->
                     val isBlocked = entry.outcome != CallOutcome.ALLOWED
-                    val accent = if (isBlocked) CoralBlock else EmeraldOk
+                    val accent = if (isBlocked) colorScheme.error else semantic.success
+                    val badgeContainer = if (isBlocked) colorScheme.errorContainer else semantic.successContainer
+                    val badgeContent = if (isBlocked) colorScheme.onErrorContainer else semantic.onSuccessContainer
 
-                    Card(
+                    Surface(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardDark),
-                        border = BorderStroke(1.dp, CardVariant),
+                        color = colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
@@ -1269,15 +1301,14 @@ private fun HistoryTabContent(
                                     Column {
                                         Text(
                                             text = entry.contactName ?: entry.phoneNumber,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextHigh
+                                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                            color = colorScheme.onSurface
                                         )
                                         if (entry.contactName != null) {
                                             Text(
                                                 text = entry.phoneNumber,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = TextMuted
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                color = colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
@@ -1285,13 +1316,13 @@ private fun HistoryTabContent(
 
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = accent.copy(alpha = 0.16f)
+                                    color = badgeContainer
                                 ) {
                                     Text(
                                         text = entry.outcome.label,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = accent,
+                                        color = badgeContent,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
@@ -1302,7 +1333,7 @@ private fun HistoryTabContent(
                             Text(
                                 text = "${entry.simLabel} • ${entry.reason}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextHigh.copy(alpha = 0.88f)
+                                color = colorScheme.onSurface
                             )
 
                             Spacer(modifier = Modifier.height(4.dp))
@@ -1314,27 +1345,25 @@ private fun HistoryTabContent(
                             ) {
                                 Text(
                                     text = "${dateFormatter.format(Date(entry.timestampMs))} • ${entry.detectionMethod}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextMuted
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = colorScheme.onSurfaceVariant
                                 )
 
                                 if (entry.phoneNumber != "Número privado" && entry.phoneNumber != "Desconocido") {
-                                    Row {
-                                        TextButton(
-                                            onClick = {
-                                                onQuickAddRule(
-                                                    entry.phoneNumber,
-                                                    if (isBlocked) NumberRuleType.WHITELIST else NumberRuleType.BLACKLIST,
-                                                    entry.subscriptionId
-                                                )
-                                            }
-                                        ) {
-                                            Text(
-                                                text = if (isBlocked) "+ Permitir" else "+ Bloquear",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isBlocked) EmeraldOk else CoralBlock
+                                    TextButton(
+                                        onClick = {
+                                            onQuickAddRule(
+                                                entry.phoneNumber,
+                                                if (isBlocked) NumberRuleType.WHITELIST else NumberRuleType.BLACKLIST,
+                                                entry.subscriptionId
                                             )
                                         }
+                                    ) {
+                                        Text(
+                                            text = if (isBlocked) "+ Permitir" else "+ Bloquear",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (isBlocked) semantic.success else colorScheme.error
+                                        )
                                     }
                                 }
                             }
@@ -1353,23 +1382,24 @@ private fun SummaryStatCard(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = CardDark),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = count.toString(),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
                 color = accent
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodySmall,
-                color = TextMuted
+                color = colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1377,29 +1407,163 @@ private fun SummaryStatCard(
 
 @Composable
 private fun StatusPill(active: Boolean, label: String) {
-    val dot = if (active) EmeraldOk else AmberWarn
+    val semantic = AppTheme.semantic
+    val containerColor = if (active) semantic.successContainer else semantic.warningContainer
+    val contentColor = if (active) semantic.onSuccessContainer else semantic.onWarningContainer
+    val dotColor by animateColorAsState(
+        targetValue = if (active) semantic.success else semantic.warning,
+        animationSpec = tween(180, easing = FastEaseOut),
+        label = "statusDotColor"
+    )
+
     Surface(
         shape = RoundedCornerShape(50),
-        color = CardDark,
-        border = BorderStroke(1.dp, dot.copy(alpha = 0.5f))
+        color = containerColor
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(7.dp)
                     .clip(CircleShape)
-                    .background(dot)
+                    .background(dotColor)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = TextHigh
+                color = contentColor
             )
+        }
+    }
+}
+
+@Composable
+private fun SectionCard(content: @Composable () -> Unit) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitchRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    checkedTrackColor: Color,
+    checkedThumbColor: Color,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = checkedThumbColor,
+                checkedTrackColor = checkedTrackColor
+            )
+        )
+    }
+}
+
+@Composable
+private fun AlertBanner(
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    actionContainerColor: Color,
+    actionContentColor: Color,
+    title: String,
+    message: String,
+    actionLabel: String?,
+    onAction: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = contentColor.copy(alpha = 0.88f)
+            )
+            if (actionLabel != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onAction,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = actionContainerColor,
+                        contentColor = actionContentColor
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
     }
 }
@@ -1414,6 +1578,7 @@ private fun AddNumberRuleDialog(
     onDismiss: () -> Unit,
     onConfirm: (rawNumber: String, label: String, type: NumberRuleType, subId: Int?) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     var number by remember { mutableStateOf(initialNumber) }
     var label by remember { mutableStateOf("") }
     var type by remember { mutableStateOf(initialType) }
@@ -1421,12 +1586,14 @@ private fun AddNumberRuleDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CardDark,
+        containerColor = colorScheme.surfaceContainer,
+        titleContentColor = colorScheme.onSurface,
+        textContentColor = colorScheme.onSurfaceVariant,
         title = {
             Text(
                 text = "Agregar excepción",
-                color = TextHigh,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleMedium,
+                color = colorScheme.onSurface
             )
         },
         text = {
@@ -1451,7 +1618,7 @@ private fun AddNumberRuleDialog(
                 Text(
                     text = "Tipo de regla",
                     style = MaterialTheme.typography.labelMedium,
-                    color = TextMuted
+                    color = colorScheme.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberRuleType.entries.forEach { t ->
@@ -1466,7 +1633,7 @@ private fun AddNumberRuleDialog(
                 Text(
                     text = "Aplica a:",
                     style = MaterialTheme.typography.labelMedium,
-                    color = TextMuted
+                    color = colorScheme.onSurfaceVariant
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -1488,14 +1655,18 @@ private fun AddNumberRuleDialog(
             Button(
                 onClick = { onConfirm(number, label, type, selectedSubId) },
                 enabled = number.count { it.isDigit() } >= 3,
-                colors = ButtonDefaults.buttonColors(containerColor = SkyAccent, contentColor = Color(0xFF031926))
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorScheme.primary,
+                    contentColor = colorScheme.onPrimary
+                ),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Guardar", fontWeight = FontWeight.SemiBold)
+                Text("Guardar")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = TextMuted)
+                Text("Cancelar")
             }
         }
     )
