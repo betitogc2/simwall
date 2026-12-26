@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -114,8 +115,10 @@ fun SimGuardScreen(
     isMonitorRunning: Boolean,
     hasCallScreeningRole: Boolean,
     hasRequiredPermissions: Boolean,
+    isIgnoringBatteryOptimizations: Boolean,
     onRequestCallScreeningRole: () -> Unit,
     onRequestPermissions: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
     onRefreshSims: () -> Unit,
     onToggleMaster: (Boolean) -> Unit,
     onToggleNotifyOnBlocked: (Boolean) -> Unit,
@@ -209,8 +212,8 @@ fun SimGuardScreen(
                 }
 
                 StatusPill(
-                    active = masterEnabled && hasCallScreeningRole && hasRequiredPermissions,
-                    label = if (masterEnabled && hasCallScreeningRole && hasRequiredPermissions) {
+                    active = masterEnabled && hasCallScreeningRole && hasRequiredPermissions && isIgnoringBatteryOptimizations,
+                    label = if (masterEnabled && hasCallScreeningRole && hasRequiredPermissions && isIgnoringBatteryOptimizations) {
                         "Protegido"
                     } else {
                         "Configurar"
@@ -228,8 +231,10 @@ fun SimGuardScreen(
                     isMonitorRunning = isMonitorRunning,
                     hasCallScreeningRole = hasCallScreeningRole,
                     hasRequiredPermissions = hasRequiredPermissions,
+                    isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
                     onRequestCallScreeningRole = onRequestCallScreeningRole,
                     onRequestPermissions = onRequestPermissions,
+                    onOpenBatterySettings = onOpenBatterySettings,
                     onRefreshSims = onRefreshSims,
                     onToggleMaster = onToggleMaster,
                     onToggleNotifyOnBlocked = onToggleNotifyOnBlocked,
@@ -282,8 +287,10 @@ private fun LinesTabContent(
     isMonitorRunning: Boolean,
     hasCallScreeningRole: Boolean,
     hasRequiredPermissions: Boolean,
+    isIgnoringBatteryOptimizations: Boolean,
     onRequestCallScreeningRole: () -> Unit,
     onRequestPermissions: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
     onRefreshSims: () -> Unit,
     onToggleMaster: (Boolean) -> Unit,
     onToggleNotifyOnBlocked: (Boolean) -> Unit,
@@ -349,6 +356,53 @@ private fun LinesTabContent(
                                     Text("Dar permisos", color = AmberWarn)
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Live alert banner if Android battery optimization is still restricting SimWall
+        if (!isIgnoringBatteryOptimizations) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = CoralBlock.copy(alpha = 0.12f)),
+                    border = BorderStroke(1.dp, CoralBlock.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.BatteryAlert,
+                                contentDescription = null,
+                                tint = CoralBlock,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Protección de batería pendiente",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = TextHigh
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Android puede cerrar el Monitor Dual-SIM en segundo plano. Toca el botón y elige Batería → Sin restricciones para que SimWall proteja tus líneas siempre.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = onOpenBatterySettings,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CoralBlock,
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Quitar restricción de batería", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -585,7 +639,7 @@ private fun LinesTabContent(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "SimWall v1.0.0",
+                    text = "SimWall v1.0.1",
                     style = MaterialTheme.typography.labelMedium,
                     color = TextMuted
                 )

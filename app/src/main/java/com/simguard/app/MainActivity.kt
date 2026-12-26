@@ -3,9 +3,13 @@ package com.simguard.app
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -28,6 +32,7 @@ class MainActivity : ComponentActivity() {
     private var detectedSims by mutableStateOf<List<SimInfoUi>>(emptyList())
     private var hasCallScreeningRole by mutableStateOf(false)
     private var hasRequiredPermissions by mutableStateOf(false)
+    private var isIgnoringBatteryOptimizations by mutableStateOf(true)
 
     private val roleLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -74,8 +79,10 @@ class MainActivity : ComponentActivity() {
                     isMonitorRunning = isMonitorRunning,
                     hasCallScreeningRole = hasCallScreeningRole,
                     hasRequiredPermissions = hasRequiredPermissions,
+                    isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
                     onRequestCallScreeningRole = { requestCallScreeningRole() },
                     onRequestPermissions = { requestAllPermissions() },
+                    onOpenBatterySettings = { openBatterySettings() },
                     onRefreshSims = { refreshSystemState() },
                     onToggleMaster = { enabled ->
                         app.repository.setMasterEnabled(enabled)
@@ -90,7 +97,6 @@ class MainActivity : ComponentActivity() {
                     },
                     onUpdateSimRule = { updatedRule ->
                         app.repository.updateSimRule(updatedRule)
-                        // Refresh notification summary if monitor service is active
                         if (app.callStateCoordinator.isMonitorRunning.value) {
                             DualSimMonitorService.start(this)
                         }
@@ -140,9 +146,27 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
         }
 
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        isIgnoringBatteryOptimizations = powerManager.isIgnoringBatteryOptimizations(packageName)
+
         val sims = app.simInspector.getActiveSims()
         app.repository.ensureDefaultRulesForSims(sims)
         detectedSims = sims
+    }
+
+    private fun openBatterySettings() {
+        // Open SimWall's own App Info screen directly so the user can tap Battery -> Unrestricted
+        // (and Autostart on MIUI/HyperOS/Samsung) without needing restricted Play Store permissions.
+        val appDetailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+        }
+        val batteryListIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+
+        when {
+            appDetailsIntent.resolveActivity(packageManager) != null -> startActivity(appDetailsIntent)
+            batteryListIntent.resolveActivity(packageManager) != null -> startActivity(batteryListIntent)
+            else -> startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
     }
 
     private fun requestCallScreeningRole() {
