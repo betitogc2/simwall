@@ -41,6 +41,15 @@ private data class ChangelogRelease(
 
 private val SimWallChangelog = listOf(
     ChangelogRelease(
+        version = "v1.1.2",
+        date = "26 dic 2026",
+        highlights = listOf(
+            "Receptor estático CallStateReceiver con persistencia en disco (patrón probado en SpamBlocker en Samsung One UI): el Anti-buzón funciona incluso si Android pausa servicios en Doze.",
+            "Protección inteligente en llamada activa: si ya estás hablando, rechaza en lugar de contestar para no poner tu llamada en espera.",
+            "Nuevo Simulador de reglas y diagnóstico en vivo para probar tus líneas y tu agenda real sin necesitar otro teléfono."
+        )
+    ),
+    ChangelogRelease(
         version = "v1.1.1",
         date = "26 dic 2026",
         highlights = listOf(
@@ -75,7 +84,7 @@ private val SimWallChangelog = listOf(
     )
 )
 
-const val SIMWALL_VERSION_LABEL = "v1.1.1"
+const val SIMWALL_VERSION_LABEL = "v1.1.2"
 const val SIMWALL_RELEASE_DATE = "26 dic 2026"
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -27,13 +27,15 @@ data class PendingScreenedCall(
 )
 
 /**
- * Shared coordinator bridging [SimGuardCallScreeningService] and [DualSimMonitorService].
- * Thread-safe and resilient against Samsung/OEM Dual-SIM callback races where both SIMs
- * fire CALL_STATE_RINGING within milliseconds.
+ * Shared coordinator bridging [SimGuardCallScreeningService], [CallStateReceiver],
+ * and [DualSimMonitorService].
+ * Thread-safe, persisted in SharedPreferences for process-restart resilience, and
+ * immune to Samsung/OEM Dual-SIM callback races.
  */
 class CallStateCoordinator(private val context: Context?) {
 
     private val lock = Any()
+    private val prefs = context?.applicationContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _isMonitorRunning = MutableStateFlow(false)
     val isMonitorRunning: StateFlow<Boolean> = _isMonitorRunning.asStateFlow()
@@ -48,6 +50,12 @@ class CallStateCoordinator(private val context: Context?) {
 
     @Volatile
     private var pendingCall: PendingScreenedCall? = null
+
+    @Volatile
+    private var inMemoryAntiVoicemail: PersistedAntiVoicemailCall? = null
+
+    private var answeredTimestampMs: Long = 0L
+    private var hungUpTimestampMs: Long = 0L
 
     private var lastHandledKey: String? = null
     private var lastHandledElapsedMs: Long = 0L
@@ -73,6 +81,82 @@ class CallStateCoordinator(private val context: Context?) {
         synchronized(lock) {
             pendingCall = call
         }
+    }
+
+    /**
+     * Persists an Anti-Voicemail decision so static [CallStateReceiver] can execute
+     * answer-and-hangup reliably even if the process restarts or Doze pauses background services.
+     */
+    fun persistAntiVoicemailCall(call: PersistedAntiVoicemailCall) {
+        synchronized(lock) {
+            inMemoryAntiVoicemail = call
+            prefs?.edit()
+                ?.putString(KEY_AV_RAW_NUMBER, call.rawNumber)
+                ?.putString(KEY_AV_DIGITS, call.normalizedDigits)
+                ?.putBoolean(KEY_AV_PRIVATE, call.isPrivate)
+                ?.putString(KEY_AV_CONTACT, call.contactName ?: "")
+                ?.putInt(KEY_AV_SUB_ID, call.subscriptionId)
+                ?.putString(KEY_AV_SIM_LABEL, call.simLabel)
+                ?.putBoolean(KEY_AV_EMBEDDED, call.isEmbedded)
+                ?.putString(KEY_AV_REASON, call.reason)
+                ?.putLong(KEY_AV_TIMESTAMP, call.timestampMs)
+                ?.commit()
+        }
+    }
+
+    fun getPersistedAntiVoicemailIfFresh(
+        incomingNumber: String? = null,
+        maxAgeMs: Long = 6_000L,
+        nowWallMs: Long = System.currentTimeMillis()
+    ): PersistedAntiVoicemailCall? {
+        synchronized(lock) {
+            val candidate = inMemoryAntiVoicemail ?: loadPersistedAntiVoicemail() ?: return null
+            val age = nowWallMs - candidate.timestampMs
+            if (age !in 0..maxAgeMs) {
+                clearPersistedAntiVoicemailLocked()
+                return null
+            }
+            return if (candidate.matchesIncoming(incomingNumber)) candidate else null
+        }
+    }
+
+    fun tryMarkAntiVoicemailAnswered(timestampMs: Long): Boolean {
+        synchronized(lock) {
+            if (answeredTimestampMs == timestampMs) return false
+            answeredTimestampMs = timestampMs
+            return true
+        }
+    }
+
+    fun consumeAntiVoicemailHangupIfPending(timestampMs: Long): Boolean {
+        synchronized(lock) {
+            if (hungUpTimestampMs == timestampMs) return false
+            hungUpTimestampMs = timestampMs
+            clearPersistedAntiVoicemailLocked()
+            return true
+        }
+    }
+
+    private fun loadPersistedAntiVoicemail(): PersistedAntiVoicemailCall? {
+        val p = prefs ?: return null
+        val ts = p.getLong(KEY_AV_TIMESTAMP, 0L)
+        if (ts == 0L) return null
+        return PersistedAntiVoicemailCall(
+            rawNumber = p.getString(KEY_AV_RAW_NUMBER, "").orEmpty(),
+            normalizedDigits = p.getString(KEY_AV_DIGITS, "").orEmpty(),
+            isPrivate = p.getBoolean(KEY_AV_PRIVATE, false),
+            contactName = p.getString(KEY_AV_CONTACT, "").orEmpty().ifBlank { null },
+            subscriptionId = p.getInt(KEY_AV_SUB_ID, -1),
+            simLabel = p.getString(KEY_AV_SIM_LABEL, "SIM").orEmpty(),
+            isEmbedded = p.getBoolean(KEY_AV_EMBEDDED, false),
+            reason = p.getString(KEY_AV_REASON, "").orEmpty(),
+            timestampMs = ts
+        )
+    }
+
+    private fun clearPersistedAntiVoicemailLocked() {
+        inMemoryAntiVoicemail = null
+        prefs?.edit()?.clear()?.apply()
     }
 
     fun peekPendingCallIfFresh(
@@ -136,8 +220,7 @@ class CallStateCoordinator(private val context: Context?) {
 
     /**
      * Marks an incoming call as handled to prevent duplicate evaluation/logging when
-     * CallScreeningService, PHONE_STATE broadcast, and per-SIM TelephonyCallbacks overlap.
-     * Returns true if this is a NEW call that should be processed; false if already handled.
+     * CallScreeningService, CallStateReceiver, and per-SIM TelephonyCallbacks overlap.
      */
     fun markCallHandledIfNew(
         phoneNumber: String?,
@@ -222,5 +305,15 @@ class CallStateCoordinator(private val context: Context?) {
 
     companion object {
         private const val BLOCKED_CHANNEL_ID = "simguard_blocked_calls"
+        private const val PREFS_NAME = "simguard_temp_call_state"
+        private const val KEY_AV_RAW_NUMBER = "av_raw_number"
+        private const val KEY_AV_DIGITS = "av_digits"
+        private const val KEY_AV_PRIVATE = "av_private"
+        private const val KEY_AV_CONTACT = "av_contact"
+        private const val KEY_AV_SUB_ID = "av_sub_id"
+        private const val KEY_AV_SIM_LABEL = "av_sim_label"
+        private const val KEY_AV_EMBEDDED = "av_embedded"
+        private const val KEY_AV_REASON = "av_reason"
+        private const val KEY_AV_TIMESTAMP = "av_timestamp"
     }
 }

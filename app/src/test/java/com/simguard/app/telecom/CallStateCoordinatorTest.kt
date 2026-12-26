@@ -70,4 +70,39 @@ class CallStateCoordinatorTest {
         // After deduplication window expires, a new call from the same number is processed again
         assertTrue(coordinator.markCallHandledIfNew("+525594201333", isPrivate = false, nowElapsedMs = 8_000L))
     }
+
+    @Test
+    fun persistedAntiVoicemail_answersAndHangsUpExactlyOnce() {
+        val coordinator = CallStateCoordinator(null)
+        val ts = 500_000L
+        coordinator.persistAntiVoicemailCall(
+            PersistedAntiVoicemailCall(
+                rawNumber = "+525594201333",
+                normalizedDigits = "525594201333",
+                isPrivate = false,
+                contactName = null,
+                subscriptionId = 2,
+                simLabel = "Telcel (eSIM)",
+                isEmbedded = true,
+                reason = "No está en agenda",
+                timestampMs = ts
+            )
+        )
+
+        val fetched = coordinator.getPersistedAntiVoicemailIfFresh(
+            incomingNumber = "5594201333",
+            nowWallMs = ts + 500L
+        )
+        assertNotNull(fetched)
+        assertEquals(2, fetched?.subscriptionId)
+
+        // First component (CallStateReceiver) claims answer; second (DualSimMonitorService) does NOT double-answer
+        assertTrue(coordinator.tryMarkAntiVoicemailAnswered(ts))
+        assertFalse(coordinator.tryMarkAntiVoicemailAnswered(ts))
+
+        // OFFHOOK claims hangup once and clears persisted state
+        assertTrue(coordinator.consumeAntiVoicemailHangupIfPending(ts))
+        assertFalse(coordinator.consumeAntiVoicemailHangupIfPending(ts))
+        assertNull(coordinator.getPersistedAntiVoicemailIfFresh(nowWallMs = ts + 900L))
+    }
 }

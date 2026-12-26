@@ -317,10 +317,10 @@ class DualSimMonitorService : Service() {
             awaitingHangupAfterAnswer = false
             hangupDispatchedForCurrentCall = true
             mainHandler.removeCallbacks(antiVoicemailSafetyTimeoutRunnable)
-            // Small 180ms pause so carrier VoLTE acknowledges answer before hangup (avoids voicemail)
+            // Wait ~900ms so carrier VoLTE registers the answered call and skips voicemail
             mainHandler.postDelayed({
                 executeEndCallWithRetry()
-            }, 180L)
+            }, 900L)
         }
     }
 
@@ -344,14 +344,22 @@ class DualSimMonitorService : Service() {
 
     /**
      * Handles an Anti-Voicemail decision already made by CallScreeningService for a known SIM.
-     * Critically, this runs regardless of which SIM's callback fires first on Samsung/OEM Dual-SIM,
-     * fixing the bug where Slot 1 could consume and drop Slot 2's pending Anti-Voicemail block.
+     * Coordinates atomically with static [CallStateReceiver] so only one component answers/hangs up.
      */
     private fun handleAntiVoicemailIfPending(activeSims: List<SimInfoUi>): Boolean {
         val pending = app.callStateCoordinator.consumeAntiVoicemailCallIfFresh() ?: return false
         val targetSubId = pending.forceAntiVoicemailForSubId ?: return false
 
-        app.callStateCoordinator.markCallHandledIfNew(pending.phoneNumber, pending.isPrivate)
+        // If static CallStateReceiver already answered this persisted call, avoid double-answering
+        val persisted = app.callStateCoordinator.getPersistedAntiVoicemailIfFresh(pending.phoneNumber)
+        if (persisted != null && !app.callStateCoordinator.tryMarkAntiVoicemailAnswered(persisted.timestampMs)) {
+            return true
+        }
+
+        if (!app.callStateCoordinator.markCallHandledIfNew(pending.phoneNumber, pending.isPrivate)) {
+            return true
+        }
+
         executeAnswerAndHangup()
 
         val targetSim = activeSims.firstOrNull { it.subscriptionId == targetSubId }

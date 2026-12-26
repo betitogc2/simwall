@@ -119,6 +119,29 @@ class MainActivity : ComponentActivity() {
                     },
                     onClearHistory = {
                         app.repository.clearCallHistory()
+                    },
+                    onSimulateCall = { sim, rawNumber, isPrivate ->
+                        val contactMatch = if (isPrivate) {
+                            com.simguard.app.telecom.ContactMatch(false, null)
+                        } else {
+                            app.contactsLookupHelper.lookup(rawNumber)
+                        }
+                        val rule = app.repository.getOrCreateRule(sim)
+                        val decision = com.simguard.app.domain.CallDecisionEngine.evaluate(
+                            incomingNumber = if (isPrivate) null else rawNumber,
+                            isPrivateNumber = isPrivate,
+                            isInContacts = contactMatch.isContact,
+                            subscriptionId = sim.subscriptionId,
+                            simRule = rule,
+                            numberRules = app.repository.numberRules.value
+                        )
+                        com.simguard.app.ui.SimulatedCallResult(
+                            simTitle = sim.formattedTitle,
+                            displayNumber = if (isPrivate) "Número privado" else rawNumber,
+                            contactName = contactMatch.displayName,
+                            isInContacts = contactMatch.isContact,
+                            decision = decision
+                        )
                     }
                 )
             }

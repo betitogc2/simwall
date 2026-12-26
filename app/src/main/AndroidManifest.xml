@@ -53,6 +53,15 @@
         </service>
 
         <receiver
+            android:name=".telecom.CallStateReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".telecom.BootReceiver"
             android:enabled="true"
             android:exported="true">

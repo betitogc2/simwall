@@ -1,11 +1,16 @@
 package com.simguard.app.telecom
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.telecom.TelecomManager
+import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.simguard.app.SimGuardApp
 import com.simguard.app.domain.BlockAction
@@ -17,9 +22,9 @@ import java.util.UUID
 
 /**
  * Primary zero-ring CallScreeningService for SimWall.
- * Evaluates incoming calls per SIM / eSIM before the phone rings whenever the SIM can be resolved,
- * and hands off safely to [DualSimMonitorService] when an OEM hides the SIM handle until ringing
- * starts or when Anti-Voicemail (answer & hangup) is enabled.
+ * Incorporates battle-tested Android 12-16 Dual-SIM patterns (full number extraction,
+ * active-call guard before Anti-Voicemail, and persisted SharedPreferences handoff to static
+ * [CallStateReceiver] + [DualSimMonitorService]).
  */
 class SimGuardCallScreeningService : CallScreeningService() {
 
@@ -37,7 +42,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
             return
         }
 
-        val rawNumber = callDetails.handle?.schemeSpecificPart
+        val rawNumber = extractRawNumber(callDetails)
         val presentation = callDetails.handlePresentation
         val isPrivate = presentation == TelecomManager.PRESENTATION_RESTRICTED ||
             presentation == TelecomManager.PRESENTATION_UNKNOWN ||
@@ -126,15 +131,35 @@ class SimGuardCallScreeningService : CallScreeningService() {
             return
         }
 
-        // Anti-voicemail mode (Answer & Hangup) requires ANSWER_PHONE_CALLS + active monitor service
+        // Anti-voicemail mode (Answer & Hangup):
+        // - Requires ANSWER_PHONE_CALLS permission
+        // - NEVER answer-and-hangup if the user is already in an active call (would put them on hold!)
+        val hasAnswerPerm = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ANSWER_PHONE_CALLS
+        ) == PackageManager.PERMISSION_GRANTED
+
         val canUseAntiVoicemail = decision.blockAction == BlockAction.ANSWER_AND_HANGUP &&
-            app.callStateCoordinator.isMonitorRunning.value &&
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ANSWER_PHONE_CALLS
-            ) == PackageManager.PERMISSION_GRANTED
+            hasAnswerPerm &&
+            !isUserAlreadyInCall()
 
         if (canUseAntiVoicemail) {
+            val nowWallMs = System.currentTimeMillis()
+            // 1. Persist to SharedPreferences for static CallStateReceiver (works even under Doze)
+            app.callStateCoordinator.persistAntiVoicemailCall(
+                PersistedAntiVoicemailCall(
+                    rawNumber = rawNumber.orEmpty(),
+                    normalizedDigits = PhoneNumberMatcher.normalizeDigits(rawNumber),
+                    isPrivate = isPrivate,
+                    contactName = contactMatch.displayName,
+                    subscriptionId = sim.subscriptionId,
+                    simLabel = sim.formattedTitle,
+                    isEmbedded = sim.isEmbedded,
+                    reason = decision.reason,
+                    timestampMs = nowWallMs
+                )
+            )
+            // 2. Also populate in-memory coordinator for DualSimMonitorService
             app.callStateCoordinator.setPendingCall(
                 PendingScreenedCall(
                     phoneNumber = rawNumber,
@@ -147,10 +172,11 @@ class SimGuardCallScreeningService : CallScreeningService() {
                     antiVoicemailReason = decision.reason
                 )
             )
-            // Let Telecom proceed silenced so DualSimMonitorService immediately answers & hangs up
+            // Let Telecom proceed silenced so CallStateReceiver / DualSimMonitorService answers & hangs up
             val response = CallResponse.Builder()
                 .setDisallowCall(false)
                 .setSilenceCall(true)
+                .setSkipCallLog(false)
                 .build()
             respondToCall(callDetails, response)
             return
@@ -188,6 +214,38 @@ class SimGuardCallScreeningService : CallScreeningService() {
                 reason = decision.reason,
                 outcome = CallOutcome.BLOCKED_REJECT
             )
+        }
+    }
+
+    /**
+     * Extracts the caller number across handle, gatewayInfo, and intentExtras
+     * (handles VoLTE / Wi-Fi Calling carriers where handle may be null).
+     */
+    private fun extractRawNumber(details: Call.Details): String? {
+        details.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }?.let { return it }
+        details.gatewayInfo?.originalAddress?.schemeSpecificPart?.takeIf { it.isNotBlank() }?.let { return it }
+        val extras = details.intentExtras ?: return null
+        @Suppress("DEPRECATION")
+        val uri = extras.getParcelable<Uri>(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS)
+            ?: extras.getParcelable(TelephonyManager.EXTRA_INCOMING_NUMBER)
+        return uri?.schemeSpecificPart?.takeIf { it.isNotBlank() }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun isUserAlreadyInCall(): Boolean {
+        return try {
+            val tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val activeSims = (application as SimGuardApp).simInspector.getActiveSims()
+                activeSims.any { sim ->
+                    tm.createForSubscriptionId(sim.subscriptionId).callStateForSubscription == TelephonyManager.CALL_STATE_OFFHOOK
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                tm.callState == TelephonyManager.CALL_STATE_OFFHOOK
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 

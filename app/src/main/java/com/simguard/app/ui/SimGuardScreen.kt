@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SimCard
@@ -136,7 +137,8 @@ fun SimGuardScreen(
     onUpdateSimRule: (SimRule) -> Unit,
     onAddNumberRule: (rawNumber: String, label: String, type: NumberRuleType, subId: Int?) -> Unit,
     onRemoveNumberRule: (String) -> Unit,
-    onClearHistory: () -> Unit
+    onClearHistory: () -> Unit,
+    onSimulateCall: (sim: SimInfoUi, rawNumber: String, isPrivate: Boolean) -> SimulatedCallResult
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val reducedMotion = rememberReducedMotion()
@@ -145,6 +147,7 @@ fun SimGuardScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddRuleDialog by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
+    var showTestDialog by remember { mutableStateOf(false) }
     var prefillNumber by remember { mutableStateOf("") }
     var prefillType by remember { mutableStateOf(NumberRuleType.WHITELIST) }
     var prefillSubId by remember { mutableStateOf<Int?>(null) }
@@ -273,6 +276,7 @@ fun SimGuardScreen(
                     onToggleNotifyOnBlocked = onToggleNotifyOnBlocked,
                     onToggleDualSimFallback = onToggleDualSimFallback,
                     onUpdateSimRule = onUpdateSimRule,
+                    onOpenSimulator = { showTestDialog = true },
                     onOpenAbout = { showAboutSheet = true }
                 )
 
@@ -312,6 +316,18 @@ fun SimGuardScreen(
         )
     }
 
+    if (showTestDialog) {
+        TestRulesDialog(
+            sims = sims,
+            hasCallScreeningRole = hasCallScreeningRole,
+            hasRequiredPermissions = hasRequiredPermissions,
+            isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
+            isMonitorRunning = isMonitorRunning,
+            onSimulate = onSimulateCall,
+            onDismiss = { showTestDialog = false }
+        )
+    }
+
     if (showAboutSheet) {
         AboutChangelogSheet(onDismiss = { showAboutSheet = false })
     }
@@ -338,6 +354,7 @@ private fun LinesTabContent(
     onToggleNotifyOnBlocked: (Boolean) -> Unit,
     onToggleDualSimFallback: (Boolean) -> Unit,
     onUpdateSimRule: (SimRule) -> Unit,
+    onOpenSimulator: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -484,6 +501,33 @@ private fun LinesTabContent(
                     checkedThumbColor = colorScheme.onPrimary,
                     onCheckedChange = onToggleNotifyOnBlocked
                 )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                val testInteraction = remember { MutableInteractionSource() }
+                OutlinedButton(
+                    onClick = onOpenSimulator,
+                    interactionSource = testInteraction,
+                    border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .tactilePressScale(testInteraction, reducedMotion = reducedMotion)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Science,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Probar reglas y diagnóstico",
+                        color = colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
         }
 
