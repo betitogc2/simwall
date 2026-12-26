@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SimWall</string>
+    <string name="channel_monitor_name">Protección Dual-SIM activa</string>
+    <string name="channel_monitor_desc">Mantiene el monitoreo independiente por SIM física y eSIM para filtrar llamadas entrantes.</string>
+    <string name="channel_blocked_name">Llamadas bloqueadas</string>
+    <string name="channel_blocked_desc">Aviso opcional cuando SimWall bloquea una llamada en tu línea protegida.</string>
+</resources>

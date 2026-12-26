@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de Privacidad — SimWall</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b0f17;
+      color: #e2e8f0;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 20px;
+      line-height: 1.65;
+    }
+    h1, h2 { color: #38bdf8; }
+    .card {
+      background: #131a26;
+      border: 1px solid #1d2738;
+      border-radius: 14px;
+      padding: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Política de Privacidad de SimWall</h1>
+    <p><strong>Última actualización:</strong> 26 de diciembre de 2026</p>
+
+    <h2>1. Recopilación de datos</h2>
+    <p>
+      <strong>SimWall</strong> (<code>com.simwall.callfilter</code>) respeta completamente tu privacidad.
+      La aplicación <strong>no recopila, almacena en servidores externos, vende ni comparte</strong> tu agenda
+      de contactos, tu historial de llamadas, tus números telefónicos ni datos de tus tarjetas SIM o eSIM.
+    </p>
+
+    <h2>2. Procesamiento 100% local</h2>
+    <p>
+      Toda la evaluación de llamadas (verificación de contactos, reglas por SIM física y eSIM, listas blanca y
+      negra, horarios e historial de bloqueos) se ejecuta exclusivamente en tu dispositivo. SimWall no requiere
+      cuenta ni conexión a internet.
+    </p>
+
+    <h2>3. Permisos utilizados</h2>
+    <ul>
+      <li><strong>Filtro de llamadas (<code>ROLE_CALL_SCREENING</code>):</strong> permite evaluar llamadas entrantes y bloquear números no deseados antes de que suenen.</li>
+      <li><strong>Estado del teléfono (<code>READ_PHONE_STATE</code>):</strong> se utiliza únicamente para detectar tus líneas activas (SIM física y eSIM) e identificar cuál línea está recibiendo la llamada.</li>
+      <li><strong>Contactos (<code>READ_CONTACTS</code>):</strong> se consulta localmente para permitir llamadas de tu agenda en las líneas configuradas en modo "Solo agenda".</li>
+      <li><strong>Responder/colgar llamadas (<code>ANSWER_PHONE_CALLS</code>) y registro de llamadas (<code>READ_CALL_LOG</code>):</strong> se utilizan únicamente de forma local para el modo de respaldo Dual-SIM y la opción anti-buzón cuando el usuario los activa.</li>
+      <li><strong>Notificaciones y servicio en primer plano:</strong> mantienen el monitor Dual-SIM activo en segundo plano y muestran avisos opcionales cuando una llamada es bloqueada.</li>
+    </ul>
+
+    <h2>4. Servicios de terceros y anuncios</h2>
+    <p>
+      SimWall no contiene anuncios ni SDKs de rastreo de terceros.
+    </p>
+
+    <h2>5. Contacto</h2>
+    <p>
+      Para dudas o soporte sobre esta Política de Privacidad, utiliza el correo de contacto publicado en la ficha
+      de SimWall en Google Play.
+    </p>
+  </div>
+</body>
+</html>
