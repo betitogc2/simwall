@@ -1,5 +1,6 @@
 package com.simguard.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,80 +31,66 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.simguard.app.R
 
 private data class ChangelogRelease(
     val version: String,
-    val date: String,
-    val highlights: List<String>
+    @StringRes val dateRes: Int,
+    @StringRes val highlightResIds: List<Int>
 )
 
 private val SimWallChangelog = listOf(
     ChangelogRelease(
+        version = "v1.3.0",
+        dateRes = R.string.release_date_current,
+        highlightResIds = listOf(R.string.cl_130_1)
+    ),
+    ChangelogRelease(
         version = "v1.2.1",
-        date = "26 dic 2026",
-        highlights = listOf(
-            "Lectura mejorada del número telefónico de cada SIM/eSIM con 3 fuentes de respaldo (SubscriptionManager, TelephonyManager y PhoneAccount) y solicitud automática de READ_PHONE_NUMBERS al actualizar.",
-            "Etiquetas actualizadas a Multi-SIM en toda la app para soportar con claridad equipos con 2, 3 o más líneas activas (SIM físicas y eSIMs)."
-        )
+        dateRes = R.string.release_date_current,
+        highlightResIds = listOf(R.string.cl_121_1, R.string.cl_121_2)
     ),
     ChangelogRelease(
         version = "v1.2.0",
-        date = "26 dic 2026",
-        highlights = listOf(
-            "Exención automática de llamadas de emergencia (911/112 y devoluciones durante 60 min tras marcar a emergencias).",
-            "Protección VoIP en Anti-buzón: detecta llamadas activas de WhatsApp, Teams o Meet vía AudioManager para no interrumpir tu audio.",
-            "Permiso READ_PHONE_NUMBERS para mostrar el número telefónico de cada SIM/eSIM y mejorar la detección en Samsung.",
-            "Nuevos switches opcionales: ocultar bloqueadas del registro de Teléfono, permitir números que tú marcaste (7 días) y permitir llamada repetida de urgencia (2 intentos en 5 min)."
+        dateRes = R.string.release_date_current,
+        highlightResIds = listOf(
+            R.string.cl_120_1,
+            R.string.cl_120_2,
+            R.string.cl_120_3,
+            R.string.cl_120_4
         )
     ),
     ChangelogRelease(
         version = "v1.1.2",
-        date = "26 dic 2026",
-        highlights = listOf(
-            "Receptor estático CallStateReceiver con persistencia en disco (patrón probado en SpamBlocker en Samsung One UI): el Anti-buzón funciona incluso si Android pausa servicios en Doze.",
-            "Protección inteligente en llamada activa: si ya estás hablando, rechaza en lugar de contestar para no poner tu llamada en espera.",
-            "Nuevo Simulador de reglas y diagnóstico en vivo para probar tus líneas y tu agenda real sin necesitar otro teléfono."
-        )
+        dateRes = R.string.release_date_current,
+        highlightResIds = listOf(R.string.cl_112_1, R.string.cl_112_2, R.string.cl_112_3)
     ),
     ChangelogRelease(
         version = "v1.1.1",
-        date = "26 dic 2026",
-        highlights = listOf(
-            "Corrección crítica para teléfonos Samsung Dual-SIM/eSIM: se evitó que la SIM física (Slot 1) consumiera por error el bloqueo Anti-buzón de la eSIM (Slot 2).",
-            "Detección mejorada de SIM mediante PhoneAccount, extras nativos de PHONE_STATE y ventana anti-colisión en callbacks Dual-SIM.",
-            "Anti-buzón más confiable en VoLTE: espera confirmación de contestado (OFFHOOK) con reintento automático de colgado."
-        )
+        dateRes = R.string.release_date_current,
+        highlightResIds = listOf(R.string.cl_111_1, R.string.cl_111_2, R.string.cl_111_3)
     ),
     ChangelogRelease(
         version = "v1.1.0",
-        date = "26 dic 2026",
-        highlights = listOf(
-            "Rediseño completo homologado con Shakely, con soporte automático para modo claro y oscuro según tu teléfono.",
-            "Edge-to-Edge nativo sin doble padding en barra superior ni barra de navegación inferior.",
-            "Nuevo apartado de historial de cambios, fecha y créditos.",
-            "Optimización de rendimiento en listas e historial de llamadas y cifras tabulares alineadas."
-        )
+        dateRes = R.string.release_date_current,
+        highlightResIds = listOf(R.string.cl_110_1, R.string.cl_110_2, R.string.cl_110_3)
     ),
     ChangelogRelease(
         version = "v1.0.1",
-        date = "26 dic 2026",
-        highlights = listOf(
-            "Alerta en vivo si Android mantiene restricciones de batería sobre SimWall, con acceso directo a ajustes de la app."
-        )
+        dateRes = R.string.release_date_current,
+        highlightResIds = listOf(R.string.cl_101_1)
     ),
     ChangelogRelease(
         version = "v1.0.0",
-        date = "26 dic 2026",
-        highlights = listOf(
-            "Lanzamiento inicial de SimWall: reglas independientes para SIM física y eSIM, modo Anti-buzón, horarios por línea, listas blanca/negra e historial."
-        )
+        dateRes = R.string.release_date_current,
+        highlightResIds = listOf(R.string.cl_100_1)
     )
 )
 
-const val SIMWALL_VERSION_LABEL = "v1.2.1"
-const val SIMWALL_RELEASE_DATE = "26 dic 2026"
+const val SIMWALL_VERSION_LABEL = "v1.3.0"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,6 +99,7 @@ fun AboutChangelogSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val colorScheme = MaterialTheme.colorScheme
+    val releaseDate = stringResource(R.string.release_date_current)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -150,12 +138,12 @@ fun AboutChangelogSheet(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "SimWall",
+                            text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.headlineSmall,
                             color = colorScheme.onSurface
                         )
                         Text(
-                            text = "$SIMWALL_VERSION_LABEL • $SIMWALL_RELEASE_DATE",
+                            text = "$SIMWALL_VERSION_LABEL • $releaseDate",
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = colorScheme.onSurfaceVariant
                         )
@@ -183,13 +171,13 @@ fun AboutChangelogSheet(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Créditos",
+                            text = stringResource(R.string.about_credits_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = colorScheme.onSurface
                         )
                     }
                     Text(
-                        text = "Creada por betitogc2 • Desarrollada con IA",
+                        text = stringResource(R.string.credits_line),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = colorScheme.onSurface
@@ -204,7 +192,7 @@ fun AboutChangelogSheet(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "100% local en tu dispositivo • Sin anuncios ni rastreo",
+                            text = stringResource(R.string.about_privacy_line),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -222,7 +210,7 @@ fun AboutChangelogSheet(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Historial de cambios",
+                    text = stringResource(R.string.about_changelog_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = colorScheme.onSurface
                 )
@@ -253,7 +241,7 @@ fun AboutChangelogSheet(
                                 )
                             }
                             Text(
-                                text = release.date,
+                                text = stringResource(release.dateRes),
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                 color = colorScheme.onSurfaceVariant
                             )
@@ -262,7 +250,7 @@ fun AboutChangelogSheet(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            release.highlights.forEach { bullet ->
+                            release.highlightResIds.forEach { bulletRes ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.Top
@@ -274,7 +262,7 @@ fun AboutChangelogSheet(
                                         modifier = Modifier.padding(end = 8.dp)
                                     )
                                     Text(
-                                        text = bullet,
+                                        text = stringResource(bulletRes),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colorScheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f)

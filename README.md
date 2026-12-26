@@ -6,11 +6,12 @@ Aplicación nativa de Android (**Kotlin + Jetpack Compose / Material 3**) diseñ
 
 ## Descargar última versión (APK)
 
-- **Descarga directa (`v1.2.1`):** **[Descargar `SimWall-v1.2.1-release.apk`](https://github.com/betitogc2/simwall/raw/main/releases/SimWall-v1.2.1-release.apk)**
-- **Notas de la versión:** [GitHub Releases (`v1.2.1`)](https://github.com/betitogc2/simwall/releases/latest)
+- **Descarga directa (`v1.3.0`):** **[Descargar `SimWall-v1.3.0-release.apk`](https://github.com/betitogc2/simwall/raw/main/releases/SimWall-v1.3.0-release.apk)**
+- **Notas de la versión:** [GitHub Releases (`v1.3.0`)](https://github.com/betitogc2/simwall/releases/latest)
 
 ## Características principales
 
+- **Idioma inglés y español automático:** interfaz, notificaciones, simulador y motivos de bloqueo adaptados automáticamente al idioma del sistema.
 - **Reglas independientes por SIM física y eSIM (`SimInspector`):** detecta automáticamente `SubscriptionInfo.isEmbedded` y operadora para configurar cada línea por separado (*Sin bloqueo*, *Solo agenda* o *Bloquear todo*).
 - **Números privados/ocultos por línea:** bloquéalos en tu línea personal y permítelos en tu eSIM de trabajo.
 - **Horarios automáticos por línea (`CallDecisionEngine`):** activa un horario laboral en tu eSIM para bloquear llamadas fuera de oficina o fines de semana.

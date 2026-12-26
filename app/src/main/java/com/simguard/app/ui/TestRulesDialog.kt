@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,8 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.simguard.app.R
 import com.simguard.app.domain.CallDecision
 import com.simguard.app.domain.CallOutcome
 import com.simguard.app.domain.SimInfoUi
@@ -89,7 +90,7 @@ fun TestRulesDialog(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Simulador de reglas",
+                    text = stringResource(R.string.sim_dialog_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = colorScheme.onSurface
                 )
@@ -103,7 +104,7 @@ fun TestRulesDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Prueba cómo responderá SimWall con tu agenda real y tus reglas actuales sin necesitar otro teléfono.",
+                    text = stringResource(R.string.sim_dialog_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant
                 )
@@ -120,20 +121,20 @@ fun TestRulesDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Diagnóstico en vivo",
+                            text = stringResource(R.string.diag_title),
                             style = MaterialTheme.typography.labelLarge,
                             color = colorScheme.onSurface
                         )
-                        DiagnosticRow("Rol de filtro de llamadas", hasCallScreeningRole)
-                        DiagnosticRow("Permisos de teléfono y agenda", hasRequiredPermissions)
-                        DiagnosticRow("Batería sin restricciones", isIgnoringBatteryOptimizations)
-                        DiagnosticRow("Monitor Multi-SIM activo", isMonitorRunning)
+                        DiagnosticRow(stringResource(R.string.diag_role), hasCallScreeningRole)
+                        DiagnosticRow(stringResource(R.string.diag_perms), hasRequiredPermissions)
+                        DiagnosticRow(stringResource(R.string.diag_battery), isIgnoringBatteryOptimizations)
+                        DiagnosticRow(stringResource(R.string.diag_monitor), isMonitorRunning)
                     }
                 }
 
                 if (sims.isNotEmpty()) {
                     Text(
-                        text = "Línea que recibe la llamada",
+                        text = stringResource(R.string.sim_dialog_receiving_line),
                         style = MaterialTheme.typography.labelMedium,
                         color = colorScheme.onSurfaceVariant
                     )
@@ -148,7 +149,7 @@ fun TestRulesDialog(
                                     selectedSimId = sim.subscriptionId
                                     result = null
                                 },
-                                label = { Text(sim.formattedTitle) }
+                                label = { Text(sim.localizedTitle()) }
                             )
                         }
                     }
@@ -165,7 +166,7 @@ fun TestRulesDialog(
                             testNumber = "+52 55 9420 1333"
                             result = null
                         },
-                        label = { Text("Spam ejemplo") }
+                        label = { Text(stringResource(R.string.sim_dialog_sample_spam)) }
                     )
                     FilterChip(
                         selected = isPrivate,
@@ -173,7 +174,7 @@ fun TestRulesDialog(
                             isPrivate = !isPrivate
                             result = null
                         },
-                        label = { Text("Número privado") }
+                        label = { Text(stringResource(R.string.sim_dialog_private_number)) }
                     )
                 }
 
@@ -184,8 +185,8 @@ fun TestRulesDialog(
                             testNumber = it
                             result = null
                         },
-                        label = { Text("Número a probar") },
-                        placeholder = { Text("Escribe un contacto o número desconocido") },
+                        label = { Text(stringResource(R.string.sim_dialog_number_label)) },
+                        placeholder = { Text(stringResource(R.string.sim_dialog_number_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -215,9 +216,9 @@ fun TestRulesDialog(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = when (r.decision.outcome) {
-                                        CallOutcome.ALLOWED -> "Llamada PERMITIDA"
-                                        CallOutcome.BLOCKED_REJECT -> "Llamada BLOQUEADA (Rechazar)"
-                                        CallOutcome.BLOCKED_ANTI_VOICEMAIL -> "Llamada BLOQUEADA (Anti-buzón)"
+                                        CallOutcome.ALLOWED -> stringResource(R.string.sim_result_allowed)
+                                        CallOutcome.BLOCKED_REJECT -> stringResource(R.string.sim_result_blocked_reject)
+                                        CallOutcome.BLOCKED_ANTI_VOICEMAIL -> stringResource(R.string.sim_result_blocked_av)
                                     },
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
@@ -229,21 +230,24 @@ fun TestRulesDialog(
                                 color = content.copy(alpha = 0.2f)
                             )
                             Text(
-                                text = "Línea: ${r.simTitle}",
+                                text = stringResource(R.string.sim_result_line, r.simTitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = content
                             )
                             Text(
                                 text = if (r.isInContacts) {
-                                    "Agenda: Encontrado (${r.contactName ?: "Contacto"})"
+                                    stringResource(
+                                        R.string.sim_result_contact_found,
+                                        r.contactName ?: stringResource(R.string.sim_result_contact_default)
+                                    )
                                 } else {
-                                    "Agenda: No guardado en contactos"
+                                    stringResource(R.string.sim_result_contact_missing)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = content
                             )
                             Text(
-                                text = "Motivo: ${r.decision.reason}",
+                                text = stringResource(R.string.sim_result_reason, r.decision.reason),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = content
@@ -267,12 +271,12 @@ fun TestRulesDialog(
                 ),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Simular")
+                Text(stringResource(R.string.btn_simulate))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cerrar")
+                Text(stringResource(R.string.btn_close))
             }
         }
     )
@@ -302,7 +306,7 @@ private fun DiagnosticRow(label: String, ok: Boolean) {
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = if (ok) "OK" else "Revisar",
+                text = stringResource(if (ok) R.string.diag_ok else R.string.diag_check),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (ok) semantic.success else colorScheme.error
             )

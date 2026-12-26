@@ -2,6 +2,26 @@ package com.simguard.app.domain
 
 import java.time.LocalDateTime
 
+data class DecisionReasonStrings(
+    val emergencyCall: String = "Emergency call",
+    val whitelistDefault: String = "Allow list",
+    val allowedTagFormat: String = "Allowed (%1\$s)",
+    val blacklistDefault: String = "Block list",
+    val blockedTagFormat: String = "Blocked (%1\$s)",
+    val outsideScheduleSuffix: String = " (outside schedule)",
+    val privateBlocked: String = "Private number blocked",
+    val privateAllowed: String = "Private number allowed",
+    val lineAllowAll: String = "Line allows all calls",
+    val inContacts: String = "Saved contact",
+    val recentlyDialed: String = "Recently dialed by you",
+    val repeatedCall: String = "Repeated call (urgent)",
+    val notInContacts: String = "Not in contacts",
+    val blockedOutsideSchedule: String = "Blocked outside schedule",
+    val blockAllOnLine: String = "All calls blocked on this line"
+) {
+    companion object
+}
+
 /**
  * Pure-Kotlin call filtering engine that evaluates emergency exemptions, per-SIM rules,
  * schedules, whitelist/blacklist exceptions, smart exceptions (recently dialed / repeated calls),
@@ -43,7 +63,8 @@ object CallDecisionEngine {
         now: LocalDateTime = LocalDateTime.now(),
         isEmergency: Boolean = false,
         isRecentlyDialed: Boolean = false,
-        isRepeatedCall: Boolean = false
+        isRepeatedCall: Boolean = false,
+        strings: DecisionReasonStrings = DecisionReasonStrings()
     ): CallDecision {
         // 0. Emergency calls and post-911 callback window ALWAYS pass (highest safety priority)
         if (isEmergency) {
@@ -51,7 +72,7 @@ object CallDecisionEngine {
                 shouldBlock = false,
                 blockAction = simRule.blockAction,
                 outcome = CallOutcome.ALLOWED,
-                reason = "Llamada de emergencia"
+                reason = strings.emergencyCall
             )
         }
 
@@ -67,12 +88,12 @@ object CallDecisionEngine {
                     PhoneNumberMatcher.matches(incomingNumber, rule.normalizedDigits)
             }
             if (whitelisted != null) {
-                val tag = whitelisted.label.ifBlank { "Lista blanca" }
+                val tag = whitelisted.label.ifBlank { strings.whitelistDefault }
                 return CallDecision(
                     shouldBlock = false,
                     blockAction = simRule.blockAction,
                     outcome = CallOutcome.ALLOWED,
-                    reason = "Permitido ($tag)"
+                    reason = String.format(strings.allowedTagFormat, tag)
                 )
             }
 
@@ -82,8 +103,8 @@ object CallDecisionEngine {
                     PhoneNumberMatcher.matches(incomingNumber, rule.normalizedDigits)
             }
             if (blacklisted != null) {
-                val tag = blacklisted.label.ifBlank { "Lista negra" }
-                return blockDecision(simRule.blockAction, "Bloqueado ($tag)")
+                val tag = blacklisted.label.ifBlank { strings.blacklistDefault }
+                return blockDecision(simRule.blockAction, String.format(strings.blockedTagFormat, tag))
             }
         }
 
@@ -94,18 +115,18 @@ object CallDecisionEngine {
         } else {
             simRule.mode
         }
-        val scheduleSuffix = if (outsideSchedule) " (fuera de horario)" else ""
+        val scheduleSuffix = if (outsideSchedule) strings.outsideScheduleSuffix else ""
 
         // 3. Handle private / hidden numbers
         if (isPrivateNumber) {
             return if (effectiveMode == FilterMode.BLOCK_ALL || simRule.blockPrivateNumbers) {
-                blockDecision(simRule.blockAction, "Número privado bloqueado$scheduleSuffix")
+                blockDecision(simRule.blockAction, "${strings.privateBlocked}$scheduleSuffix")
             } else {
                 CallDecision(
                     shouldBlock = false,
                     blockAction = simRule.blockAction,
                     outcome = CallOutcome.ALLOWED,
-                    reason = "Número privado permitido$scheduleSuffix"
+                    reason = "${strings.privateAllowed}$scheduleSuffix"
                 )
             }
         }
@@ -116,7 +137,7 @@ object CallDecisionEngine {
                 shouldBlock = false,
                 blockAction = simRule.blockAction,
                 outcome = CallOutcome.ALLOWED,
-                reason = "Línea sin bloqueo"
+                reason = strings.lineAllowAll
             )
 
             FilterMode.CONTACTS_ONLY -> {
@@ -125,31 +146,31 @@ object CallDecisionEngine {
                         shouldBlock = false,
                         blockAction = simRule.blockAction,
                         outcome = CallOutcome.ALLOWED,
-                        reason = "Contacto en agenda$scheduleSuffix"
+                        reason = "${strings.inContacts}$scheduleSuffix"
                     )
 
                     isRecentlyDialed -> CallDecision(
                         shouldBlock = false,
                         blockAction = simRule.blockAction,
                         outcome = CallOutcome.ALLOWED,
-                        reason = "Le marcaste recientemente$scheduleSuffix"
+                        reason = "${strings.recentlyDialed}$scheduleSuffix"
                     )
 
                     isRepeatedCall -> CallDecision(
                         shouldBlock = false,
                         blockAction = simRule.blockAction,
                         outcome = CallOutcome.ALLOWED,
-                        reason = "Llamada repetida (urgencia)$scheduleSuffix"
+                        reason = "${strings.repeatedCall}$scheduleSuffix"
                     )
 
-                    else -> blockDecision(simRule.blockAction, "No está en agenda$scheduleSuffix")
+                    else -> blockDecision(simRule.blockAction, "${strings.notInContacts}$scheduleSuffix")
                 }
             }
 
             FilterMode.BLOCK_ALL -> {
                 blockDecision(
                     simRule.blockAction,
-                    if (outsideSchedule) "Bloqueado fuera de horario" else "Bloqueo total en esta línea"
+                    if (outsideSchedule) strings.blockedOutsideSchedule else strings.blockAllOnLine
                 )
             }
         }

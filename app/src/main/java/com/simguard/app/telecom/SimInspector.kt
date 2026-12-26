@@ -127,7 +127,7 @@ class SimInspector(private val context: Context) {
         recentRingingAgeMs: Long
     ): ResolvedSim {
         if (activeSims.isEmpty()) {
-            return ResolvedSim(null, "Sin permisos/SIMs")
+            return ResolvedSim(null, context.getString(com.simguard.app.R.string.method_no_perms_sims))
         }
 
         // Layer 1: Direct PhoneAccountHandle from Call.Details
@@ -143,14 +143,14 @@ class SimInspector(private val context: Context) {
 
         // Single active SIM shortcut
         if (activeSims.size == 1) {
-            return ResolvedSim(activeSims.first(), "SIM única activa")
+            return ResolvedSim(activeSims.first(), context.getString(com.simguard.app.R.string.method_single_sim))
         }
 
         // Layer 3: Recent unique ringing SIM reported by DualSimMonitorService
         if (recentRingingSubId != null && recentRingingAgeMs in 0..2500L) {
             val matched = activeSims.firstOrNull { it.subscriptionId == recentRingingSubId }
             if (matched != null) {
-                return ResolvedSim(matched, "Monitor por SIM")
+                return ResolvedSim(matched, context.getString(com.simguard.app.R.string.method_per_sim_monitor))
             }
         }
 
@@ -159,7 +159,7 @@ class SimInspector(private val context: Context) {
             return ResolvedSim(sim, "callStateForSub")
         }
 
-        return ResolvedSim(null, "Diferido a monitor por SIM")
+        return ResolvedSim(null, context.getString(com.simguard.app.R.string.method_deferred_monitor))
     }
 
     /**
@@ -246,7 +246,7 @@ class SimInspector(private val context: Context) {
                     activeSims.firstOrNull { sim ->
                         !sim.phoneNumber.isNullOrBlank() &&
                             PhoneNumberMatcher.matches(sim.phoneNumber, addrDigits)
-                    }?.let { return ResolvedSim(it, "PhoneAccount(número)") }
+                    }?.let { return ResolvedSim(it, context.getString(com.simguard.app.R.string.method_phone_account_number)) }
                 }
             }
 
@@ -261,7 +261,7 @@ class SimInspector(private val context: Context) {
                         (sim.carrierName.isNotBlank() && labelText.contains(sim.carrierName, ignoreCase = true))
                 }
                 if (labelMatches.size == 1) {
-                    return ResolvedSim(labelMatches.first(), "PhoneAccount(etiqueta)")
+                    return ResolvedSim(labelMatches.first(), context.getString(com.simguard.app.R.string.method_phone_account_label))
                 }
             }
         }

@@ -34,8 +34,13 @@ import com.simguard.app.domain.BlockAction
 import com.simguard.app.domain.CallDecisionEngine
 import com.simguard.app.domain.CallLogEntry
 import com.simguard.app.domain.CallOutcome
+import com.simguard.app.domain.DecisionReasonStrings
 import com.simguard.app.domain.PhoneNumberMatcher
 import com.simguard.app.domain.SimInfoUi
+import com.simguard.app.ui.fromContext
+import com.simguard.app.ui.localizedLabel
+import com.simguard.app.ui.localizedTitle
+import com.simguard.app.ui.localizedTypeBadge
 import java.util.UUID
 
 /**
@@ -364,13 +369,13 @@ class DualSimMonitorService : Service() {
         executeAnswerAndHangup()
 
         val targetSim = activeSims.firstOrNull { it.subscriptionId == targetSubId }
-        val simLabel = targetSim?.formattedTitle ?: "SIM #$targetSubId"
+        val simLabel = targetSim?.localizedTitle(this) ?: getString(R.string.sim_id_fallback, targetSubId)
         val displayCaller = if (pending.isPrivate) {
-            "Número privado"
+            getString(R.string.caller_private)
         } else {
-            pending.phoneNumber ?: "Desconocido"
+            pending.phoneNumber ?: getString(R.string.caller_unknown)
         }
-        val reason = pending.antiVoicemailReason ?: "Bloqueado en $simLabel"
+        val reason = pending.antiVoicemailReason ?: getString(R.string.reason_blocked_on_sim, simLabel)
 
         app.repository.recordCall(
             CallLogEntry(
@@ -383,7 +388,7 @@ class DualSimMonitorService : Service() {
                 isEmbedded = targetSim?.isEmbedded,
                 outcome = CallOutcome.BLOCKED_ANTI_VOICEMAIL,
                 reason = reason,
-                detectionMethod = "Anti-buzón (monitor)"
+                detectionMethod = getString(R.string.method_av_monitor)
             )
         )
 
@@ -435,9 +440,9 @@ class DualSimMonitorService : Service() {
         }
 
         val displayCaller = if (pending.isPrivate) {
-            "Número privado"
+            getString(R.string.caller_private)
         } else {
-            pending.phoneNumber ?: "Desconocido"
+            pending.phoneNumber ?: getString(R.string.caller_unknown)
         }
 
         val isEmergency = app.repository.isWithinEmergencyCallbackWindow() ||
@@ -448,6 +453,7 @@ class DualSimMonitorService : Service() {
         val isRepeatedCall = !pending.isPrivate &&
             app.repository.allowRepeatedCalls.value &&
             app.callLogLookupHelper.hasRecentIncomingAttempt(pending.phoneNumber, app.repository.callHistory.value)
+        val decisionStrings = DecisionReasonStrings.fromContext(this)
 
         val resolvedSim = resolveRingingSimFromSignals(activeSims)
         val sim = resolvedSim.sim
@@ -455,7 +461,7 @@ class DualSimMonitorService : Service() {
         if (sim == null) {
             // OEM reported ringing on multiple SIMs without exposing slot/subId extras.
             // Only block if EVERY active SIM's rule would block this caller; otherwise allow safely
-            // and log the exact diagnostic reason in Historial.
+            // and log the exact diagnostic reason in History.
             val allDecisions = activeSims.map { candidate ->
                 val rule = app.repository.getOrCreateRule(candidate)
                 candidate to CallDecisionEngine.evaluate(
@@ -467,7 +473,8 @@ class DualSimMonitorService : Service() {
                     numberRules = app.repository.numberRules.value,
                     isEmergency = isEmergency,
                     isRecentlyDialed = isRecentlyDialed,
-                    isRepeatedCall = isRepeatedCall
+                    isRepeatedCall = isRepeatedCall,
+                    strings = decisionStrings
                 )
             }
             val unanimousBlock = allDecisions.isNotEmpty() && allDecisions.all { it.second.shouldBlock }
@@ -494,10 +501,10 @@ class DualSimMonitorService : Service() {
                         phoneNumber = displayCaller,
                         contactName = pending.contactName,
                         subscriptionId = null,
-                        simLabel = "Todas las líneas",
+                        simLabel = getString(R.string.all_lines),
                         isEmbedded = null,
                         outcome = resolvedOutcome,
-                        reason = if (canAnswer) chosen.reason else "Falta permiso Contestar llamadas",
+                        reason = if (canAnswer) chosen.reason else getString(R.string.reason_missing_answer_perm),
                         detectionMethod = resolvedSim.method
                     )
                 )
@@ -509,10 +516,14 @@ class DualSimMonitorService : Service() {
                         phoneNumber = displayCaller,
                         contactName = pending.contactName,
                         subscriptionId = null,
-                        simLabel = "SIM no distinguida",
+                        simLabel = getString(R.string.sim_undistinguished),
                         isEmbedded = null,
                         outcome = CallOutcome.ALLOWED,
-                        reason = if (isEmergency) "Llamada de emergencia" else "Permitida por seguridad (el sistema no indicó qué SIM timbró)",
+                        reason = if (isEmergency) {
+                            getString(R.string.reason_emergency)
+                        } else {
+                            getString(R.string.reason_allowed_safety_no_sim)
+                        },
                         detectionMethod = resolvedSim.method
                     )
                 )
@@ -520,6 +531,7 @@ class DualSimMonitorService : Service() {
             return
         }
 
+        val simLabel = sim.localizedTitle(this)
         val simRule = app.repository.getOrCreateRule(sim)
         val decision = CallDecisionEngine.evaluate(
             incomingNumber = pending.phoneNumber,
@@ -530,7 +542,8 @@ class DualSimMonitorService : Service() {
             numberRules = app.repository.numberRules.value,
             isEmergency = isEmergency,
             isRecentlyDialed = isRecentlyDialed,
-            isRepeatedCall = isRepeatedCall
+            isRepeatedCall = isRepeatedCall,
+            strings = decisionStrings
         )
 
         if (!decision.shouldBlock) {
@@ -541,7 +554,7 @@ class DualSimMonitorService : Service() {
                     phoneNumber = displayCaller,
                     contactName = pending.contactName,
                     subscriptionId = sim.subscriptionId,
-                    simLabel = sim.formattedTitle,
+                    simLabel = simLabel,
                     isEmbedded = sim.isEmbedded,
                     outcome = CallOutcome.ALLOWED,
                     reason = decision.reason,
@@ -569,7 +582,7 @@ class DualSimMonitorService : Service() {
         val finalReason = if (canAnswerCalls) {
             decision.reason
         } else {
-            "Falta permiso Contestar llamadas para colgar en modo Multi-SIM"
+            getString(R.string.reason_missing_answer_perm)
         }
 
         app.repository.recordCall(
@@ -579,7 +592,7 @@ class DualSimMonitorService : Service() {
                 phoneNumber = displayCaller,
                 contactName = pending.contactName,
                 subscriptionId = sim.subscriptionId,
-                simLabel = sim.formattedTitle,
+                simLabel = simLabel,
                 isEmbedded = sim.isEmbedded,
                 outcome = finalOutcome,
                 reason = finalReason,
@@ -590,7 +603,7 @@ class DualSimMonitorService : Service() {
         if (canAnswerCalls && app.repository.notifyOnBlocked.value) {
             app.callStateCoordinator.showBlockedCallNotification(
                 displayCaller = pending.contactName ?: displayCaller,
-                simLabel = sim.formattedTitle,
+                simLabel = simLabel,
                 reason = decision.reason,
                 outcome = finalOutcome
             )
@@ -605,26 +618,26 @@ class DualSimMonitorService : Service() {
 
         // 2. Single active SIM shortcut
         if (activeSims.size == 1) {
-            return ResolvedSim(activeSims.first(), "SIM única activa")
+            return ResolvedSim(activeSims.first(), getString(R.string.method_single_sim))
         }
 
         // 3. Unique per-SIM TelephonyCallback ringing signal
         if (ringingCallbackSubIds.size == 1) {
             val onlySubId = ringingCallbackSubIds.first()
             activeSims.firstOrNull { it.subscriptionId == onlySubId }?.let {
-                return ResolvedSim(it, "TelephonyCallback (único)")
+                return ResolvedSim(it, getString(R.string.method_callback_unique))
             }
         }
 
         // 4. Live API 31+ per-SIM callStateForSubscription (only accepts when strictly 1 SIM is RINGING)
         app.simInspector.findUniqueRingingSimByCallState(activeSims, attempts = 2, delayMs = 40L)?.let {
-            return ResolvedSim(it, "callStateForSub (único)")
+            return ResolvedSim(it, getString(R.string.method_callstate_unique))
         }
 
         val diag = if (ringingCallbackSubIds.size > 1) {
-            "Varias SIMs reportaron RINGING"
+            getString(R.string.method_multiple_ringing)
         } else {
-            "Sin señal de slot"
+            getString(R.string.method_no_slot_signal)
         }
         return ResolvedSim(null, diag)
     }
@@ -737,24 +750,24 @@ class DualSimMonitorService : Service() {
         )
 
         val summary = if (sims.isEmpty()) {
-            "Esperando permisos de teléfono para detectar tus SIMs"
+            getString(R.string.notif_monitor_waiting_perms)
         } else {
             sims.joinToString(" • ") { sim ->
                 val rule = app.repository.getOrCreateRule(sim)
-                "${sim.typeBadge}: ${rule.mode.label}"
+                "${sim.localizedTypeBadge(this)}: ${rule.mode.localizedLabel(this)}"
             }
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_shield_notif)
-            .setContentTitle("SimWall Multi-SIM activo")
+            .setContentTitle(getString(R.string.notif_monitor_title))
             .setContentText(summary)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openPending)
-            .addAction(0, "Detener", stopPending)
+            .addAction(0, getString(R.string.notif_monitor_stop), stopPending)
             .build()
     }
 

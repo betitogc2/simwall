@@ -88,11 +88,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.StringRes
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.simguard.app.R
 import com.simguard.app.domain.BlockAction
 import com.simguard.app.domain.CallLogEntry
 import com.simguard.app.domain.CallOutcome
@@ -110,10 +113,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class MainTab(val title: String) {
-    LINES("Líneas"),
-    LISTS("Listas"),
-    HISTORY("Historial")
+private enum class MainTab(@StringRes val titleRes: Int) {
+    LINES(R.string.tab_lines),
+    LISTS(R.string.tab_lists),
+    HISTORY(R.string.tab_history)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -184,13 +187,13 @@ fun SimGuardScreen(
                 title = {
                     Column {
                         Text(
-                            text = "SimWall",
+                            text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.headlineSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Filtro Multi-SIM (SIM física y eSIM)",
+                            text = stringResource(R.string.app_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -201,12 +204,12 @@ fun SimGuardScreen(
                 actions = {
                     StatusPill(
                         active = isFullyProtected,
-                        label = if (isFullyProtected) "Protegido" else "Configurar"
+                        label = stringResource(if (isFullyProtected) R.string.status_protected else R.string.status_setup)
                     )
                     IconButton(onClick = { showAboutSheet = true }) {
                         Icon(
                             imageVector = Icons.Rounded.Info,
-                            contentDescription = "Acerca de, novedades y créditos"
+                            contentDescription = stringResource(R.string.cd_about_sheet)
                         )
                     }
                 }
@@ -227,7 +230,7 @@ fun SimGuardScreen(
                     contentColor = colorScheme.onPrimary,
                     modifier = Modifier.tactilePressScale(fabInteraction, reducedMotion = reducedMotion)
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Agregar número")
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.cd_add_number))
                 }
             }
         },
@@ -242,11 +245,12 @@ fun SimGuardScreen(
                         MainTab.LISTS -> Icons.AutoMirrored.Rounded.List
                         MainTab.HISTORY -> Icons.Rounded.History
                     }
+                    val tabTitle = stringResource(tab.titleRes)
                     NavigationBarItem(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
-                        icon = { Icon(icon, contentDescription = tab.title) },
-                        label = { Text(tab.title) },
+                        icon = { Icon(icon, contentDescription = tabTitle) },
+                        label = { Text(tabTitle) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = colorScheme.onPrimaryContainer,
                             selectedTextColor = colorScheme.primary,
@@ -409,7 +413,7 @@ private fun LinesTabContent(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Completa la activación inicial",
+                                text = stringResource(R.string.setup_banner_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = semantic.onWarningContainer
@@ -417,7 +421,7 @@ private fun LinesTabContent(
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Para filtrar llamadas por SIM/eSIM sin cambiar tu app de Teléfono, activa el rol de filtro de llamadas y concede los permisos de teléfono y contactos.",
+                            text = stringResource(R.string.setup_banner_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = semantic.onWarningContainer.copy(alpha = 0.88f)
                         )
@@ -433,7 +437,7 @@ private fun LinesTabContent(
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
-                                    Text("Activar filtro", style = MaterialTheme.typography.labelLarge)
+                                    Text(stringResource(R.string.setup_enable_filter), style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                             if (!hasRequiredPermissions) {
@@ -444,7 +448,7 @@ private fun LinesTabContent(
                                     modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
                                     Text(
-                                        text = "Dar permisos",
+                                        text = stringResource(R.string.setup_grant_permissions),
                                         color = semantic.onWarningContainer,
                                         style = MaterialTheme.typography.labelLarge
                                     )
@@ -465,9 +469,9 @@ private fun LinesTabContent(
                     contentColor = colorScheme.onErrorContainer,
                     actionContainerColor = colorScheme.error,
                     actionContentColor = colorScheme.onError,
-                    title = "Protección de batería pendiente",
-                    message = "Android puede cerrar el Monitor Multi-SIM en segundo plano. Toca el botón y elige Batería → Sin restricciones para proteger tus líneas siempre.",
-                    actionLabel = "Quitar restricción de batería",
+                    title = stringResource(R.string.battery_banner_title),
+                    message = stringResource(R.string.battery_banner_body),
+                    actionLabel = stringResource(R.string.battery_banner_action),
                     onAction = onOpenBatterySettings
                 )
             }
@@ -479,8 +483,8 @@ private fun LinesTabContent(
                 SettingSwitchRow(
                     icon = Icons.Rounded.Shield,
                     iconTint = if (masterEnabled) semantic.success else colorScheme.onSurfaceVariant,
-                    title = "Protección general",
-                    subtitle = if (masterEnabled) "Filtrando según las reglas de cada SIM" else "Pausado temporalmente",
+                    title = stringResource(R.string.global_protection_title),
+                    subtitle = stringResource(if (masterEnabled) R.string.global_protection_on else R.string.global_protection_off),
                     checked = masterEnabled,
                     checkedTrackColor = semantic.success,
                     checkedThumbColor = semantic.onSuccess,
@@ -495,12 +499,8 @@ private fun LinesTabContent(
                 SettingSwitchRow(
                     icon = Icons.Rounded.SimCard,
                     iconTint = if (dualSimFallbackEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-                    title = "Monitor Multi-SIM en segundo plano",
-                    subtitle = if (isMonitorRunning) {
-                        "Activo • Detecta SIM física y eSIM incluso si el sistema oculta el slot"
-                    } else {
-                        "Recomendado en Multi-SIM y necesario para modo Anti-buzón"
-                    },
+                    title = stringResource(R.string.monitor_title),
+                    subtitle = stringResource(if (isMonitorRunning) R.string.monitor_running else R.string.monitor_stopped),
                     checked = dualSimFallbackEnabled,
                     checkedTrackColor = colorScheme.primary,
                     checkedThumbColor = colorScheme.onPrimary,
@@ -515,8 +515,8 @@ private fun LinesTabContent(
                 SettingSwitchRow(
                     icon = Icons.Rounded.NotificationsActive,
                     iconTint = if (notifyOnBlocked) colorScheme.primary else colorScheme.onSurfaceVariant,
-                    title = "Notificar llamadas bloqueadas",
-                    subtitle = "Muestra un aviso discreto indicando qué línea bloqueó",
+                    title = stringResource(R.string.notify_blocked_title),
+                    subtitle = stringResource(R.string.notify_blocked_subtitle),
                     checked = notifyOnBlocked,
                     checkedTrackColor = colorScheme.primary,
                     checkedThumbColor = colorScheme.onPrimary,
@@ -531,8 +531,8 @@ private fun LinesTabContent(
                 SettingSwitchRow(
                     icon = Icons.Rounded.VisibilityOff,
                     iconTint = if (skipSystemCallLog) colorScheme.primary else colorScheme.onSurfaceVariant,
-                    title = "Ocultar bloqueadas en app Teléfono",
-                    subtitle = "Mantiene limpio Recientes (siguen visibles en el Historial de SimWall)",
+                    title = stringResource(R.string.skip_call_log_title),
+                    subtitle = stringResource(R.string.skip_call_log_subtitle),
                     checked = skipSystemCallLog,
                     checkedTrackColor = colorScheme.primary,
                     checkedThumbColor = colorScheme.onPrimary,
@@ -560,7 +560,7 @@ private fun LinesTabContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Probar reglas y diagnóstico",
+                        text = stringResource(R.string.btn_test_rules),
                         color = colorScheme.primary,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -578,19 +578,19 @@ private fun LinesTabContent(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Tus líneas detectadas (${sims.size})",
+                    text = stringResource(R.string.detected_lines_header, sims.size),
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     color = colorScheme.onSurface
                 )
                 TextButton(onClick = onRefreshSims) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Actualizar SIMs",
+                        contentDescription = stringResource(R.string.cd_refresh_sims),
                         modifier = Modifier.size(16.dp),
                         tint = colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Actualizar", color = colorScheme.primary)
+                    Text(stringResource(R.string.btn_refresh), color = colorScheme.primary)
                 }
             }
         }
@@ -612,13 +612,13 @@ private fun LinesTabContent(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "No se detectaron tarjetas SIM activas",
+                            text = stringResource(R.string.empty_sims_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Concede el permiso de Teléfono y toca Actualizar para configurar tu SIM física y tu eSIM por separado.",
+                            text = stringResource(R.string.empty_sims_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -646,7 +646,7 @@ private fun LinesTabContent(
         item(key = "smart_exceptions", contentType = "settings_card") {
             SectionCard {
                 Text(
-                    text = "Excepciones inteligentes (Solo agenda)",
+                    text = stringResource(R.string.smart_exceptions_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = colorScheme.onSurface
                 )
@@ -655,8 +655,8 @@ private fun LinesTabContent(
                 SettingSwitchRow(
                     icon = Icons.AutoMirrored.Rounded.CallMade,
                     iconTint = if (allowRecentDialed) semantic.success else colorScheme.onSurfaceVariant,
-                    title = "Permitir si yo le marqué antes",
-                    subtitle = "Deja pasar devoluciones de números a los que llamaste en los últimos 7 días",
+                    title = stringResource(R.string.allow_recent_dialed_title),
+                    subtitle = stringResource(R.string.allow_recent_dialed_subtitle),
                     checked = allowRecentDialed,
                     checkedTrackColor = semantic.success,
                     checkedThumbColor = semantic.onSuccess,
@@ -671,8 +671,8 @@ private fun LinesTabContent(
                 SettingSwitchRow(
                     icon = Icons.Rounded.Repeat,
                     iconTint = if (allowRepeatedCalls) semantic.warning else colorScheme.onSurfaceVariant,
-                    title = "Permitir llamada repetida",
-                    subtitle = "Deja pasar el 2° intento en menos de 5 min ante una posible urgencia",
+                    title = stringResource(R.string.allow_repeated_title),
+                    subtitle = stringResource(R.string.allow_repeated_subtitle),
                     checked = allowRepeatedCalls,
                     checkedTrackColor = semantic.warning,
                     checkedThumbColor = semantic.onWarning,
@@ -685,7 +685,7 @@ private fun LinesTabContent(
                 )
 
                 Text(
-                    text = "Emergencias (911/112 y devoluciones durante 60 min) siempre se permiten automáticamente.",
+                    text = stringResource(R.string.emergency_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant
                 )
@@ -702,13 +702,13 @@ private fun LinesTabContent(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Tip sobre el buzón de voz",
+                        text = stringResource(R.string.voicemail_tip_title),
                         style = MaterialTheme.typography.labelLarge,
                         color = colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Con \"Rechazar / colgar\" la llamada se corta sin sonar; si tu operador desvía al buzón al colgar, activa \"Anti-buzón\" (contesta y cuelga al instante) o desactiva el desvío por ocupado marcando ##67# desde tu línea personal.",
+                        text = stringResource(R.string.voicemail_tip_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant
                     )
@@ -734,13 +734,13 @@ private fun LinesTabContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "SimWall $SIMWALL_VERSION_LABEL • $SIMWALL_RELEASE_DATE",
+                            text = "${stringResource(R.string.app_name)} $SIMWALL_VERSION_LABEL • ${stringResource(R.string.release_date_current)}",
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Creada por betitogc2 • Desarrollada con IA",
+                            text = stringResource(R.string.credits_line),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -748,13 +748,13 @@ private fun LinesTabContent(
                     Spacer(modifier = Modifier.width(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "Novedades",
+                            text = stringResource(R.string.whats_new),
                             style = MaterialTheme.typography.labelMedium,
                             color = colorScheme.primary
                         )
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "Abrir novedades y créditos",
+                            contentDescription = stringResource(R.string.cd_open_about),
                             tint = colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -788,13 +788,16 @@ private fun SimLineCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = sim.displayName.ifBlank { sim.carrierName.ifBlank { "Línea ${sim.slotIndex + 1}" } },
+                    text = sim.displayName.ifBlank {
+                        sim.carrierName.ifBlank { stringResource(R.string.sim_fallback_name, sim.slotIndex + 1) }
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = colorScheme.onSurface
                 )
+                val slotLabel = stringResource(R.string.sim_slot_label, sim.slotIndex + 1)
                 val subtitleParts = buildList {
                     if (sim.carrierName.isNotBlank()) add(sim.carrierName)
-                    add("Slot ${sim.slotIndex + 1}")
+                    add(slotLabel)
                     if (!sim.phoneNumber.isNullOrBlank()) add(sim.phoneNumber)
                 }
                 Text(
@@ -811,7 +814,7 @@ private fun SimLineCard(
                 color = badgeContainer
             ) {
                 Text(
-                    text = sim.typeBadge,
+                    text = sim.localizedTypeBadge(),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = badgeContent,
@@ -824,7 +827,7 @@ private fun SimLineCard(
 
         // Filter Mode chips
         Text(
-            text = "Modo de filtrado",
+            text = stringResource(R.string.sim_filter_mode),
             style = MaterialTheme.typography.labelLarge,
             color = colorScheme.onSurface
         )
@@ -843,7 +846,7 @@ private fun SimLineCard(
                 FilterChip(
                     selected = selected,
                     onClick = { onRuleChange(rule.copy(mode = mode)) },
-                    label = { Text(mode.label) },
+                    label = { Text(mode.localizedLabel()) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = selectedBg,
                         selectedLabelColor = selectedFg,
@@ -861,7 +864,7 @@ private fun SimLineCard(
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = rule.mode.shortDescription,
+            text = rule.mode.localizedShortDescription(),
             style = MaterialTheme.typography.bodySmall,
             color = colorScheme.onSurfaceVariant
         )
@@ -881,12 +884,14 @@ private fun SimLineCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Bloquear números privados/ocultos",
+                    text = stringResource(R.string.sim_block_private_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = colorScheme.onSurface
                 )
                 Text(
-                    text = if (rule.blockPrivateNumbers) "Ocultos bloqueados en esta línea" else "Ocultos permitidos en esta línea",
+                    text = stringResource(
+                        if (rule.blockPrivateNumbers) R.string.sim_block_private_on else R.string.sim_block_private_off
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant
                 )
@@ -909,7 +914,7 @@ private fun SimLineCard(
 
         // Block Action selector
         Text(
-            text = "Acción al bloquear",
+            text = stringResource(R.string.sim_block_action),
             style = MaterialTheme.typography.labelLarge,
             color = colorScheme.onSurface
         )
@@ -923,7 +928,7 @@ private fun SimLineCard(
                 FilterChip(
                     selected = selected,
                     onClick = { onRuleChange(rule.copy(blockAction = action)) },
-                    label = { Text(action.label) },
+                    label = { Text(action.localizedLabel()) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = colorScheme.errorContainer,
                         selectedLabelColor = colorScheme.onErrorContainer,
@@ -941,7 +946,7 @@ private fun SimLineCard(
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = rule.blockAction.description,
+            text = rule.blockAction.localizedDescription(),
             style = MaterialTheme.typography.bodySmall,
             color = colorScheme.onSurfaceVariant
         )
@@ -972,15 +977,18 @@ private fun SimLineCard(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "Horario activo",
+                        text = stringResource(R.string.sim_schedule_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = colorScheme.onSurface
                     )
                     Text(
                         text = if (rule.schedule.enabled) {
-                            "Fuera de horario: ${rule.schedule.outsideScheduleMode.label}"
+                            stringResource(
+                                R.string.sim_schedule_active_desc,
+                                rule.schedule.outsideScheduleMode.localizedLabel()
+                            )
                         } else {
-                            "Ej. bloquear tu eSIM de trabajo fuera de horario laboral"
+                            stringResource(R.string.sim_schedule_inactive_desc)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant
@@ -1022,9 +1030,15 @@ private fun ScheduleEditor(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = AppTheme.semantic
-    val dayLabels = remember {
-        listOf(1 to "L", 2 to "M", 3 to "X", 4 to "J", 5 to "V", 6 to "S", 7 to "D")
-    }
+    val dayLabels = listOf(
+        1 to stringResource(R.string.day_mon),
+        2 to stringResource(R.string.day_tue),
+        3 to stringResource(R.string.day_wed),
+        4 to stringResource(R.string.day_thu),
+        5 to stringResource(R.string.day_fri),
+        6 to stringResource(R.string.day_sat),
+        7 to stringResource(R.string.day_sun)
+    )
 
     Column(
         modifier = Modifier
@@ -1035,7 +1049,7 @@ private fun ScheduleEditor(
             .padding(12.dp)
     ) {
         Text(
-            text = "Días en horario normal",
+            text = stringResource(R.string.schedule_days_label),
             style = MaterialTheme.typography.labelMedium,
             color = colorScheme.onSurfaceVariant
         )
@@ -1079,12 +1093,12 @@ private fun ScheduleEditor(
             verticalAlignment = Alignment.CenterVertically
         ) {
             HourStepper(
-                label = "Inicio",
+                label = stringResource(R.string.schedule_start),
                 hour = schedule.startHour,
                 onHourChange = { onChange(schedule.copy(startHour = it)) }
             )
             HourStepper(
-                label = "Fin",
+                label = stringResource(R.string.schedule_end),
                 hour = schedule.endHour,
                 onHourChange = { onChange(schedule.copy(endHour = it)) }
             )
@@ -1093,7 +1107,7 @@ private fun ScheduleEditor(
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
-            text = "Modo fuera de horario",
+            text = stringResource(R.string.schedule_outside_mode),
             style = MaterialTheme.typography.labelMedium,
             color = colorScheme.onSurfaceVariant
         )
@@ -1104,7 +1118,7 @@ private fun ScheduleEditor(
                 FilterChip(
                     selected = selected,
                     onClick = { onChange(schedule.copy(outsideScheduleMode = mode)) },
-                    label = { Text(mode.label) },
+                    label = { Text(mode.localizedLabel()) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = colorScheme.errorContainer,
                         selectedLabelColor = colorScheme.onErrorContainer,
@@ -1178,7 +1192,7 @@ private fun ListsTabContent(
                 onClick = { filterType = null },
                 label = {
                     Text(
-                        text = "Todas (${rules.size})",
+                        text = stringResource(R.string.filter_all_count, rules.size),
                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
                     )
                 },
@@ -1190,7 +1204,7 @@ private fun ListsTabContent(
             FilterChip(
                 selected = filterType == NumberRuleType.WHITELIST,
                 onClick = { filterType = NumberRuleType.WHITELIST },
-                label = { Text("Blanca") },
+                label = { Text(stringResource(R.string.filter_whitelist_short)) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = semantic.successContainer,
                     selectedLabelColor = semantic.onSuccessContainer
@@ -1199,7 +1213,7 @@ private fun ListsTabContent(
             FilterChip(
                 selected = filterType == NumberRuleType.BLACKLIST,
                 onClick = { filterType = NumberRuleType.BLACKLIST },
-                label = { Text("Negra") },
+                label = { Text(stringResource(R.string.filter_blacklist_short)) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = colorScheme.errorContainer,
                     selectedLabelColor = colorScheme.onErrorContainer
@@ -1225,12 +1239,12 @@ private fun ListsTabContent(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Sin números en la lista",
+                        text = stringResource(R.string.empty_lists_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = colorScheme.onSurface
                     )
                     Text(
-                        text = "Toca + para permitir o bloquear un número específico en una o varias líneas.",
+                        text = stringResource(R.string.empty_lists_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -1251,10 +1265,10 @@ private fun ListsTabContent(
                     val isWhitelist = rule.type == NumberRuleType.WHITELIST
                     val tint = if (isWhitelist) semantic.success else colorScheme.error
                     val scopeLabel = if (rule.subscriptionId == null) {
-                        "Todas las líneas"
+                        stringResource(R.string.all_lines)
                     } else {
-                        sims.firstOrNull { it.subscriptionId == rule.subscriptionId }?.formattedTitle
-                            ?: "SIM #${rule.subscriptionId}"
+                        sims.firstOrNull { it.subscriptionId == rule.subscriptionId }?.localizedTitle()
+                            ?: stringResource(R.string.sim_id_fallback, rule.subscriptionId)
                     }
 
                     Surface(
@@ -1282,9 +1296,10 @@ private fun ListsTabContent(
                                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                                     color = colorScheme.onSurface
                                 )
+                                val typeLabel = rule.type.localizedLabel()
                                 val subtitle = buildList {
                                     if (rule.label.isNotBlank()) add(rule.label)
-                                    add(rule.type.label)
+                                    add(typeLabel)
                                     add(scopeLabel)
                                 }.joinToString(" • ")
                                 Text(
@@ -1296,7 +1311,7 @@ private fun ListsTabContent(
                             IconButton(onClick = { onDeleteRule(rule.id) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Delete,
-                                    contentDescription = "Eliminar",
+                                    contentDescription = stringResource(R.string.cd_delete),
                                     tint = colorScheme.onSurfaceVariant
                                 )
                             }
@@ -1320,7 +1335,7 @@ private fun HistoryTabContent(
 
     val blockedCount = remember(history) { history.count { it.outcome != CallOutcome.ALLOWED } }
     val allowedCount = remember(history) { history.count { it.outcome == CallOutcome.ALLOWED } }
-    val dateFormatter = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.forLanguageTag("es-MX")) }
+    val dateFormatter = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
 
     Column(
         modifier = Modifier
@@ -1336,13 +1351,13 @@ private fun HistoryTabContent(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SummaryStatCard(
-                label = "Bloqueadas",
+                label = stringResource(R.string.stat_blocked),
                 count = blockedCount,
                 accent = colorScheme.error,
                 modifier = Modifier.weight(1f)
             )
             SummaryStatCard(
-                label = "Permitidas",
+                label = stringResource(R.string.stat_allowed),
                 count = allowedCount,
                 accent = semantic.success,
                 modifier = Modifier.weight(1f)
@@ -1355,7 +1370,7 @@ private fun HistoryTabContent(
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(onClick = onClearHistory) {
-                    Text("Limpiar historial", color = colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.btn_clear_history), color = colorScheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -1378,12 +1393,12 @@ private fun HistoryTabContent(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Aún no hay llamadas registradas",
+                        text = stringResource(R.string.empty_history_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = colorScheme.onSurface
                     )
                     Text(
-                        text = "Aquí verás cada llamada filtrada, si entró por tu SIM física o tu eSIM, y el motivo exacto.",
+                        text = stringResource(R.string.empty_history_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -1450,7 +1465,7 @@ private fun HistoryTabContent(
                                     color = badgeContainer
                                 ) {
                                     Text(
-                                        text = entry.outcome.label,
+                                        text = entry.outcome.localizedLabel(),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = badgeContent,
@@ -1480,7 +1495,7 @@ private fun HistoryTabContent(
                                     color = colorScheme.onSurfaceVariant
                                 )
 
-                                if (entry.phoneNumber != "Número privado" && entry.phoneNumber != "Desconocido") {
+                                if (entry.phoneNumber.any { it.isDigit() }) {
                                     TextButton(
                                         onClick = {
                                             onQuickAddRule(
@@ -1491,7 +1506,7 @@ private fun HistoryTabContent(
                                         }
                                     ) {
                                         Text(
-                                            text = if (isBlocked) "+ Permitir" else "+ Bloquear",
+                                            text = stringResource(if (isBlocked) R.string.quick_allow else R.string.quick_block),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = if (isBlocked) semantic.success else colorScheme.error
                                         )
@@ -1722,7 +1737,7 @@ private fun AddNumberRuleDialog(
         textContentColor = colorScheme.onSurfaceVariant,
         title = {
             Text(
-                text = "Agregar excepción",
+                text = stringResource(R.string.add_rule_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = colorScheme.onSurface
             )
@@ -1732,22 +1747,22 @@ private fun AddNumberRuleDialog(
                 OutlinedTextField(
                     value = number,
                     onValueChange = { number = it },
-                    label = { Text("Número telefónico") },
-                    placeholder = { Text("Ej. 55 1234 5678 o +52...") },
+                    label = { Text(stringResource(R.string.add_rule_number_label)) },
+                    placeholder = { Text(stringResource(R.string.add_rule_number_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
-                    label = { Text("Etiqueta (opcional)") },
-                    placeholder = { Text("Ej. Paquetería, Cliente, Spam") },
+                    label = { Text(stringResource(R.string.add_rule_tag_label)) },
+                    placeholder = { Text(stringResource(R.string.add_rule_tag_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Text(
-                    text = "Tipo de regla",
+                    text = stringResource(R.string.add_rule_type_label),
                     style = MaterialTheme.typography.labelMedium,
                     color = colorScheme.onSurfaceVariant
                 )
@@ -1756,13 +1771,13 @@ private fun AddNumberRuleDialog(
                         FilterChip(
                             selected = type == t,
                             onClick = { type = t },
-                            label = { Text(t.label) }
+                            label = { Text(t.localizedLabel()) }
                         )
                     }
                 }
 
                 Text(
-                    text = "Aplica a:",
+                    text = stringResource(R.string.add_rule_scope_label),
                     style = MaterialTheme.typography.labelMedium,
                     color = colorScheme.onSurfaceVariant
                 )
@@ -1770,13 +1785,13 @@ private fun AddNumberRuleDialog(
                     FilterChip(
                         selected = selectedSubId == null,
                         onClick = { selectedSubId = null },
-                        label = { Text("Todas las líneas") }
+                        label = { Text(stringResource(R.string.all_lines)) }
                     )
                     sims.forEach { sim ->
                         FilterChip(
                             selected = selectedSubId == sim.subscriptionId,
                             onClick = { selectedSubId = sim.subscriptionId },
-                            label = { Text(sim.formattedTitle) }
+                            label = { Text(sim.localizedTitle()) }
                         )
                     }
                 }
@@ -1792,12 +1807,12 @@ private fun AddNumberRuleDialog(
                 ),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Guardar")
+                Text(stringResource(R.string.btn_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(stringResource(R.string.btn_cancel))
             }
         }
     )

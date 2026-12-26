@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SimWall</string>
+    <string name="app_subtitle">Filtro Multi-SIM (SIM física y eSIM)</string>
+
+    <!-- Notification channels & monitor notification -->
+    <string name="channel_monitor_name">Protección Multi-SIM activa</string>
+    <string name="channel_monitor_desc">Mantiene el monitoreo independiente por SIM física y eSIM para filtrar llamadas entrantes.</string>
+    <string name="channel_blocked_name">Llamadas bloqueadas</string>
+    <string name="channel_blocked_desc">Aviso opcional cuando SimWall bloquea una llamada en tu línea protegida.</string>
+    <string name="notif_monitor_title">SimWall Multi-SIM activo</string>
+    <string name="notif_monitor_waiting_perms">Esperando permisos de teléfono para detectar tus SIMs</string>
+    <string name="notif_monitor_stop">Detener</string>
+    <string name="notif_blocked_anti_voicemail_title">Llamada colgada (anti-buzón): %1$s</string>
+    <string name="notif_blocked_title">Llamada bloqueada: %1$s</string>
+
+    <!-- Top bar & navigation -->
+    <string name="status_protected">Protegido</string>
+    <string name="status_setup">Configurar</string>
+    <string name="cd_about_sheet">Acerca de, novedades y créditos</string>
+    <string name="cd_add_number">Agregar número</string>
+    <string name="tab_lines">Líneas</string>
+    <string name="tab_lists">Listas</string>
+    <string name="tab_history">Historial</string>
+
+    <!-- Setup & battery banners -->
+    <string name="setup_banner_title">Completa la activación inicial</string>
+    <string name="setup_banner_body">Para filtrar llamadas por SIM/eSIM sin cambiar tu app de Teléfono, activa el rol de filtro de llamadas y concede los permisos de teléfono y contactos.</string>
+    <string name="setup_enable_filter">Activar filtro</string>
+    <string name="setup_grant_permissions">Dar permisos</string>
+    <string name="battery_banner_title">Protección de batería pendiente</string>
+    <string name="battery_banner_body">Android puede cerrar el Monitor Multi-SIM en segundo plano. Toca el botón y elige Batería → Sin restricciones para proteger tus líneas siempre.</string>
+    <string name="battery_banner_action">Quitar restricción de batería</string>
+
+    <!-- Global controls -->
+    <string name="global_protection_title">Protección general</string>
+    <string name="global_protection_on">Filtrando según las reglas de cada SIM</string>
+    <string name="global_protection_off">Pausado temporalmente</string>
+    <string name="monitor_title">Monitor Multi-SIM en segundo plano</string>
+    <string name="monitor_running">Activo • Detecta SIM física y eSIM incluso si el sistema oculta el slot</string>
+    <string name="monitor_stopped">Recomendado en Multi-SIM y necesario para modo Anti-buzón</string>
+    <string name="notify_blocked_title">Notificar llamadas bloqueadas</string>
+    <string name="notify_blocked_subtitle">Muestra un aviso discreto indicando qué línea bloqueó</string>
+    <string name="skip_call_log_title">Ocultar bloqueadas en app Teléfono</string>
+    <string name="skip_call_log_subtitle">Mantiene limpio Recientes (siguen visibles en el Historial de SimWall)</string>
+    <string name="btn_test_rules">Probar reglas y diagnóstico</string>
+
+    <!-- Detected SIMs -->
+    <string name="detected_lines_header">Tus líneas detectadas (%1$d)</string>
+    <string name="btn_refresh">Actualizar</string>
+    <string name="cd_refresh_sims">Actualizar SIMs</string>
+    <string name="empty_sims_title">No se detectaron tarjetas SIM activas</string>
+    <string name="empty_sims_body">Concede el permiso de Teléfono y toca Actualizar para configurar tu SIM física y tu eSIM por separado.</string>
+    <string name="sim_type_esim">eSIM</string>
+    <string name="sim_type_physical">SIM física</string>
+    <string name="sim_fallback_name">Línea %1$d</string>
+    <string name="sim_slot_label">Slot %1$d</string>
+
+    <!-- Filter modes -->
+    <string name="mode_allow_all">Sin bloqueo</string>
+    <string name="mode_allow_all_desc">Permite cualquier número</string>
+    <string name="mode_contacts_only">Solo agenda</string>
+    <string name="mode_contacts_only_desc">Solo contactos guardados</string>
+    <string name="mode_block_all">Bloquear todo</string>
+    <string name="mode_block_all_desc">Solo excepciones de lista blanca</string>
+
+    <!-- Block actions -->
+    <string name="action_reject">Rechazar / colgar</string>
+    <string name="action_reject_desc">Cuelga al instante sin timbrar</string>
+    <string name="action_anti_voicemail">Anti-buzón</string>
+    <string name="action_anti_voicemail_desc">Contesta y cuelga para evitar buzón de voz</string>
+
+    <!-- Per-SIM card -->
+    <string name="sim_filter_mode">Modo de filtrado</string>
+    <string name="sim_block_private_title">Bloquear números privados/ocultos</string>
+    <string name="sim_block_private_on">Ocultos bloqueados en esta línea</string>
+    <string name="sim_block_private_off">Ocultos permitidos en esta línea</string>
+    <string name="sim_block_action">Acción al bloquear</string>
+    <string name="sim_schedule_title">Horario activo</string>
+    <string name="sim_schedule_active_desc">Fuera de horario: %1$s</string>
+    <string name="sim_schedule_inactive_desc">Ej. bloquear tu eSIM de trabajo fuera de horario laboral</string>
+    <string name="schedule_days_label">Días en horario normal</string>
+    <string name="schedule_start">Inicio</string>
+    <string name="schedule_end">Fin</string>
+    <string name="schedule_outside_mode">Modo fuera de horario</string>
+    <string name="day_mon">L</string>
+    <string name="day_tue">M</string>
+    <string name="day_wed">X</string>
+    <string name="day_thu">J</string>
+    <string name="day_fri">V</string>
+    <string name="day_sat">S</string>
+    <string name="day_sun">D</string>
+
+    <!-- Smart exceptions & voicemail tip -->
+    <string name="smart_exceptions_title">Excepciones inteligentes (Solo agenda)</string>
+    <string name="allow_recent_dialed_title">Permitir si yo le marqué antes</string>
+    <string name="allow_recent_dialed_subtitle">Deja pasar devoluciones de números a los que llamaste en los últimos 7 días</string>
+    <string name="allow_repeated_title">Permitir llamada repetida</string>
+    <string name="allow_repeated_subtitle">Deja pasar el 2° intento en menos de 5 min ante una posible urgencia</string>
+    <string name="emergency_note">Emergencias (911/112 y devoluciones durante 60 min) siempre se permiten automáticamente.</string>
+    <string name="voicemail_tip_title">Tip sobre el buzón de voz</string>
+    <string name="voicemail_tip_body">Con \"Rechazar / colgar\" la llamada se corta sin sonar; si tu operador desvía al buzón al colgar, activa \"Anti-buzón\" (contesta y cuelga al instante) o desactiva el desvío por ocupado marcando ##67# desde tu línea personal.</string>
+
+    <!-- Credits footer -->
+    <string name="credits_line">Creada por betitogc2 • Desarrollada con IA</string>
+    <string name="whats_new">Novedades</string>
+    <string name="cd_open_about">Abrir novedades y créditos</string>
+
+    <!-- Lists tab -->
+    <string name="filter_all_count">Todas (%1$d)</string>
+    <string name="filter_whitelist_short">Blanca</string>
+    <string name="filter_blacklist_short">Negra</string>
+    <string name="rule_whitelist">Lista blanca</string>
+    <string name="rule_blacklist">Lista negra</string>
+    <string name="empty_lists_title">Sin números en la lista</string>
+    <string name="empty_lists_body">Toca + para permitir o bloquear un número específico en una o varias líneas.</string>
+    <string name="all_lines">Todas las líneas</string>
+    <string name="sim_id_fallback">SIM #%1$d</string>
+    <string name="cd_delete">Eliminar</string>
+
+    <!-- Add number rule dialog -->
+    <string name="add_rule_title">Agregar excepción</string>
+    <string name="add_rule_number_label">Número telefónico</string>
+    <string name="add_rule_number_placeholder">Ej. 55 1234 5678 o +52…</string>
+    <string name="add_rule_tag_label">Etiqueta (opcional)</string>
+    <string name="add_rule_tag_placeholder">Ej. Paquetería, Cliente, Spam</string>
+    <string name="add_rule_type_label">Tipo de regla</string>
+    <string name="add_rule_scope_label">Aplica a:</string>
+    <string name="btn_save">Guardar</string>
+    <string name="btn_cancel">Cancelar</string>
+
+    <!-- History tab -->
+    <string name="stat_blocked">Bloqueadas</string>
+    <string name="stat_allowed">Permitidas</string>
+    <string name="btn_clear_history">Limpiar historial</string>
+    <string name="empty_history_title">Aún no hay llamadas registradas</string>
+    <string name="empty_history_body">Aquí verás cada llamada filtrada, si entró por tu SIM física o tu eSIM, y el motivo exacto.</string>
+    <string name="outcome_allowed">Permitida</string>
+    <string name="outcome_blocked">Bloqueada</string>
+    <string name="outcome_anti_voicemail">Colgada (anti-buzón)</string>
+    <string name="quick_allow">+ Permitir</string>
+    <string name="quick_block">+ Bloquear</string>
+
+    <!-- Rule simulator dialog -->
+    <string name="sim_dialog_title">Simulador de reglas</string>
+    <string name="sim_dialog_desc">Prueba cómo responderá SimWall con tu agenda real y tus reglas actuales sin necesitar otro teléfono.</string>
+    <string name="diag_title">Diagnóstico en vivo</string>
+    <string name="diag_role">Rol de filtro de llamadas</string>
+    <string name="diag_perms">Permisos de teléfono y agenda</string>
+    <string name="diag_battery">Batería sin restricciones</string>
+    <string name="diag_monitor">Monitor Multi-SIM activo</string>
+    <string name="diag_ok">OK</string>
+    <string name="diag_check">Revisar</string>
+    <string name="sim_dialog_receiving_line">Línea que recibe la llamada</string>
+    <string name="sim_dialog_sample_spam">Spam ejemplo</string>
+    <string name="sim_dialog_private_number">Número privado</string>
+    <string name="sim_dialog_number_label">Número a probar</string>
+    <string name="sim_dialog_number_placeholder">Escribe un contacto o número desconocido</string>
+    <string name="sim_result_allowed">Llamada PERMITIDA</string>
+    <string name="sim_result_blocked_reject">Llamada BLOQUEADA (Rechazar)</string>
+    <string name="sim_result_blocked_av">Llamada BLOQUEADA (Anti-buzón)</string>
+    <string name="sim_result_line">Línea: %1$s</string>
+    <string name="sim_result_contact_found">Agenda: Encontrado (%1$s)</string>
+    <string name="sim_result_contact_default">Contacto</string>
+    <string name="sim_result_contact_missing">Agenda: No guardado en contactos</string>
+    <string name="sim_result_reason">Motivo: %1$s</string>
+    <string name="btn_simulate">Simular</string>
+    <string name="btn_close">Cerrar</string>
+
+    <!-- Decision engine & telecom strings -->
+    <string name="caller_private">Número privado</string>
+    <string name="caller_unknown">Desconocido</string>
+    <string name="sim_emergency">Emergencia</string>
+    <string name="sim_unidentified">SIM no identificada</string>
+    <string name="sim_undistinguished">SIM no distinguida</string>
+    <string name="reason_emergency">Llamada de emergencia</string>
+    <string name="reason_allowed_tag">Permitido (%1$s)</string>
+    <string name="reason_blocked_tag">Bloqueado (%1$s)</string>
+    <string name="reason_outside_schedule_suffix">" (fuera de horario)"</string>
+    <string name="reason_private_blocked">Número privado bloqueado</string>
+    <string name="reason_private_allowed">Número privado permitido</string>
+    <string name="reason_allow_all">Línea sin bloqueo</string>
+    <string name="reason_in_contacts">Contacto en agenda</string>
+    <string name="reason_recently_dialed">Le marcaste recientemente</string>
+    <string name="reason_repeated_call">Llamada repetida (urgencia)</string>
+    <string name="reason_not_in_contacts">No está en agenda</string>
+    <string name="reason_blocked_outside_schedule">Bloqueado fuera de horario</string>
+    <string name="reason_block_all">Bloqueo total en esta línea</string>
+    <string name="reason_blocked_on_sim">Bloqueado en %1$s</string>
+    <string name="reason_allowed_safety_enable_monitor">Permitida por seguridad (activa el Monitor Multi-SIM)</string>
+    <string name="reason_allowed_safety_no_sim">Permitida por seguridad (el sistema no indicó qué SIM timbró)</string>
+    <string name="reason_missing_answer_perm">Falta permiso Contestar llamadas para colgar en modo Multi-SIM</string>
+    <string name="method_emergency">Exención de emergencia</string>
+    <string name="method_no_perms_sims">Sin permisos/SIMs</string>
+    <string name="method_single_sim">SIM única activa</string>
+    <string name="method_per_sim_monitor">Monitor por SIM</string>
+    <string name="method_deferred_monitor">Diferido a monitor por SIM</string>
+    <string name="method_phone_account_number">PhoneAccount (número)</string>
+    <string name="method_phone_account_label">PhoneAccount (etiqueta)</string>
+    <string name="method_av_receiver">Anti-buzón (CallStateReceiver)</string>
+    <string name="method_av_monitor">Anti-buzón (monitor)</string>
+    <string name="method_callback_unique">TelephonyCallback (único)</string>
+    <string name="method_callstate_unique">callStateForSub (único)</string>
+    <string name="method_multiple_ringing">Varias SIMs reportaron RINGING</string>
+    <string name="method_no_slot_signal">Sin señal de slot</string>
+
+    <!-- About & Changelog -->
+    <string name="release_date_current">26 dic 2026</string>
+    <string name="about_credits_title">Créditos</string>
+    <string name="about_privacy_line">100% local en tu dispositivo • Sin anuncios ni rastreo</string>
+    <string name="about_changelog_title">Historial de cambios</string>
+    <string name="cl_130_1">Soporte completo para inglés y español siguiendo automáticamente el idioma de tu teléfono.</string>
+    <string name="cl_121_1">Lectura mejorada del número telefónico de cada SIM/eSIM con 3 fuentes de respaldo (SubscriptionManager, TelephonyManager y PhoneAccount) y solicitud automática de READ_PHONE_NUMBERS al actualizar.</string>
+    <string name="cl_121_2">Etiquetas actualizadas a Multi-SIM en toda la app para soportar con claridad equipos con 2, 3 o más líneas activas (SIM físicas y eSIMs).</string>
+    <string name="cl_120_1">Exención automática de llamadas de emergencia (911/112 y devoluciones durante 60 min tras marcar a emergencias).</string>
+    <string name="cl_120_2">Protección VoIP en Anti-buzón: detecta llamadas activas de WhatsApp, Teams o Meet vía AudioManager para no interrumpir tu audio.</string>
+    <string name="cl_120_3">Permiso READ_PHONE_NUMBERS para mostrar el número telefónico de cada SIM/eSIM y mejorar la detección en Samsung.</string>
+    <string name="cl_120_4">Nuevos switches opcionales: ocultar bloqueadas del registro de Teléfono, permitir números que tú marcaste (7 días) y permitir llamada repetida de urgencia (2 intentos en 5 min).</string>
+    <string name="cl_112_1">Receptor estático CallStateReceiver con persistencia en disco (patrón probado en Samsung One UI): el Anti-buzón funciona incluso si Android pausa servicios en Doze.</string>
+    <string name="cl_112_2">Protección inteligente en llamada activa: si ya estás hablando, rechaza en lugar de contestar para no poner tu llamada en espera.</string>
+    <string name="cl_112_3">Nuevo Simulador de reglas y diagnóstico en vivo para probar tus líneas y tu agenda real sin necesitar otro teléfono.</string>
+    <string name="cl_111_1">Corrección crítica para teléfonos Samsung Dual-SIM/eSIM: se evitó que la SIM física (Slot 1) consumiera por error el bloqueo Anti-buzón de la eSIM (Slot 2).</string>
+    <string name="cl_111_2">Detección mejorada de SIM mediante PhoneAccount, extras nativos de PHONE_STATE y ventana anti-colisión en callbacks por SIM.</string>
+    <string name="cl_111_3">Anti-buzón más confiable en VoLTE: espera confirmación de contestado (OFFHOOK) con reintento automático de colgado.</string>
+    <string name="cl_110_1">Rediseño completo homologado con Shakely, con soporte automático para modo claro y oscuro según tu teléfono.</string>
+    <string name="cl_110_2">Edge-to-Edge nativo sin doble padding en barra superior ni barra de navegación inferior.</string>
+    <string name="cl_110_3">Nuevo apartado de historial de cambios, fecha y créditos.</string>
+    <string name="cl_101_1">Alerta en vivo si Android mantiene restricciones de batería sobre SimWall, con acceso directo a ajustes de la app.</string>
+    <string name="cl_100_1">Lanzamiento inicial de SimWall: reglas independientes para SIM física y eSIM, modo Anti-buzón, horarios por línea, listas blanca/negra e historial.</string>
+</resources>

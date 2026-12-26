@@ -285,9 +285,9 @@ class CallStateCoordinator(private val context: Context?) {
         )
 
         val title = if (outcome == CallOutcome.BLOCKED_ANTI_VOICEMAIL) {
-            "Llamada colgada (anti-buzón): $displayCaller"
+            ctx.getString(R.string.notif_blocked_anti_voicemail_title, displayCaller)
         } else {
-            "Llamada bloqueada: $displayCaller"
+            ctx.getString(R.string.notif_blocked_title, displayCaller)
         }
 
         val notification = NotificationCompat.Builder(ctx, BLOCKED_CHANNEL_ID)

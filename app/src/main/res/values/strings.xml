@@ -1,8 +1,230 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SimWall</string>
-    <string name="channel_monitor_name">Protección Multi-SIM activa</string>
-    <string name="channel_monitor_desc">Mantiene el monitoreo independiente por SIM física y eSIM para filtrar llamadas entrantes.</string>
-    <string name="channel_blocked_name">Llamadas bloqueadas</string>
-    <string name="channel_blocked_desc">Aviso opcional cuando SimWall bloquea una llamada en tu línea protegida.</string>
+    <string name="app_subtitle">Multi-SIM filter (Physical SIM &amp; eSIM)</string>
+
+    <!-- Notification channels & monitor notification -->
+    <string name="channel_monitor_name">Multi-SIM protection active</string>
+    <string name="channel_monitor_desc">Keeps independent monitoring active for physical SIMs and eSIMs to filter incoming calls.</string>
+    <string name="channel_blocked_name">Blocked calls</string>
+    <string name="channel_blocked_desc">Optional alert when SimWall blocks a call on your protected line.</string>
+    <string name="notif_monitor_title">SimWall Multi-SIM active</string>
+    <string name="notif_monitor_waiting_perms">Waiting for phone permissions to detect your SIMs</string>
+    <string name="notif_monitor_stop">Stop</string>
+    <string name="notif_blocked_anti_voicemail_title">Call hung up (anti-voicemail): %1$s</string>
+    <string name="notif_blocked_title">Blocked call: %1$s</string>
+
+    <!-- Top bar & navigation -->
+    <string name="status_protected">Protected</string>
+    <string name="status_setup">Setup</string>
+    <string name="cd_about_sheet">About, changelog and credits</string>
+    <string name="cd_add_number">Add number</string>
+    <string name="tab_lines">Lines</string>
+    <string name="tab_lists">Lists</string>
+    <string name="tab_history">History</string>
+
+    <!-- Setup & battery banners -->
+    <string name="setup_banner_title">Complete initial setup</string>
+    <string name="setup_banner_body">To filter calls per SIM/eSIM without replacing your Phone app, enable the Call Screening role and grant phone and contacts permissions.</string>
+    <string name="setup_enable_filter">Enable filter</string>
+    <string name="setup_grant_permissions">Grant permissions</string>
+    <string name="battery_banner_title">Battery protection needed</string>
+    <string name="battery_banner_body">Android may stop the Multi-SIM Monitor in the background. Tap the button and choose Battery → Unrestricted to keep your lines protected.</string>
+    <string name="battery_banner_action">Remove battery restriction</string>
+
+    <!-- Global controls -->
+    <string name="global_protection_title">Master protection</string>
+    <string name="global_protection_on">Filtering according to each SIM\'s rules</string>
+    <string name="global_protection_off">Temporarily paused</string>
+    <string name="monitor_title">Background Multi-SIM Monitor</string>
+    <string name="monitor_running">Active • Detects physical SIM &amp; eSIM even when the system hides the slot</string>
+    <string name="monitor_stopped">Recommended for Multi-SIM and required for Anti-voicemail mode</string>
+    <string name="notify_blocked_title">Notify on blocked calls</string>
+    <string name="notify_blocked_subtitle">Shows a discreet alert with the line that blocked the call</string>
+    <string name="skip_call_log_title">Hide blocked calls in Phone app</string>
+    <string name="skip_call_log_subtitle">Keeps Recents clean (still visible in SimWall History)</string>
+    <string name="btn_test_rules">Test rules &amp; diagnostics</string>
+
+    <!-- Detected SIMs -->
+    <string name="detected_lines_header">Detected lines (%1$d)</string>
+    <string name="btn_refresh">Refresh</string>
+    <string name="cd_refresh_sims">Refresh SIMs</string>
+    <string name="empty_sims_title">No active SIM cards detected</string>
+    <string name="empty_sims_body">Grant Phone permission and tap Refresh to configure your physical SIM and eSIM independently.</string>
+    <string name="sim_type_esim">eSIM</string>
+    <string name="sim_type_physical">Physical SIM</string>
+    <string name="sim_fallback_name">Line %1$d</string>
+    <string name="sim_slot_label">Slot %1$d</string>
+
+    <!-- Filter modes -->
+    <string name="mode_allow_all">Allow all</string>
+    <string name="mode_allow_all_desc">Allows any caller</string>
+    <string name="mode_contacts_only">Contacts only</string>
+    <string name="mode_contacts_only_desc">Saved contacts only</string>
+    <string name="mode_block_all">Block all</string>
+    <string name="mode_block_all_desc">Allow list exceptions only</string>
+
+    <!-- Block actions -->
+    <string name="action_reject">Reject / hang up</string>
+    <string name="action_reject_desc">Rejects instantly without ringing</string>
+    <string name="action_anti_voicemail">Anti-voicemail</string>
+    <string name="action_anti_voicemail_desc">Answers and hangs up to avoid carrier voicemail</string>
+
+    <!-- Per-SIM card -->
+    <string name="sim_filter_mode">Filter mode</string>
+    <string name="sim_block_private_title">Block private/hidden numbers</string>
+    <string name="sim_block_private_on">Hidden numbers blocked on this line</string>
+    <string name="sim_block_private_off">Hidden numbers allowed on this line</string>
+    <string name="sim_block_action">Block action</string>
+    <string name="sim_schedule_title">Active schedule</string>
+    <string name="sim_schedule_active_desc">Outside schedule: %1$s</string>
+    <string name="sim_schedule_inactive_desc">E.g. mute your work eSIM outside business hours</string>
+    <string name="schedule_days_label">Normal schedule days</string>
+    <string name="schedule_start">Start</string>
+    <string name="schedule_end">End</string>
+    <string name="schedule_outside_mode">Outside schedule mode</string>
+    <string name="day_mon">M</string>
+    <string name="day_tue">T</string>
+    <string name="day_wed">W</string>
+    <string name="day_thu">T</string>
+    <string name="day_fri">F</string>
+    <string name="day_sat">S</string>
+    <string name="day_sun">S</string>
+
+    <!-- Smart exceptions & voicemail tip -->
+    <string name="smart_exceptions_title">Smart exceptions (Contacts only)</string>
+    <string name="allow_recent_dialed_title">Allow if I dialed them recently</string>
+    <string name="allow_recent_dialed_subtitle">Lets callbacks through from numbers you called in the last 7 days</string>
+    <string name="allow_repeated_title">Allow repeated call</string>
+    <string name="allow_repeated_subtitle">Lets a 2nd attempt within 5 min through for possible emergencies</string>
+    <string name="emergency_note">Emergency calls (911/112 and callbacks for 60 min) are always allowed automatically.</string>
+    <string name="voicemail_tip_title">Voicemail tip</string>
+    <string name="voicemail_tip_body">With \"Reject / hang up\" the call ends without ringing; if your carrier forwards rejected calls to voicemail, enable \"Anti-voicemail\" (answers and hangs up immediately) or disable busy forwarding by dialing ##67# from your personal line.</string>
+
+    <!-- Credits footer -->
+    <string name="credits_line">Created by betitogc2 • Built with AI</string>
+    <string name="whats_new">What\'s new</string>
+    <string name="cd_open_about">Open changelog and credits</string>
+
+    <!-- Lists tab -->
+    <string name="filter_all_count">All (%1$d)</string>
+    <string name="filter_whitelist_short">Allow</string>
+    <string name="filter_blacklist_short">Block</string>
+    <string name="rule_whitelist">Allow list</string>
+    <string name="rule_blacklist">Block list</string>
+    <string name="empty_lists_title">No numbers in this list</string>
+    <string name="empty_lists_body">Tap + to allow or block a specific number on one or multiple lines.</string>
+    <string name="all_lines">All lines</string>
+    <string name="sim_id_fallback">SIM #%1$d</string>
+    <string name="cd_delete">Delete</string>
+
+    <!-- Add number rule dialog -->
+    <string name="add_rule_title">Add exception</string>
+    <string name="add_rule_number_label">Phone number</string>
+    <string name="add_rule_number_placeholder">E.g. 555 123 4567 or +1…</string>
+    <string name="add_rule_tag_label">Label (optional)</string>
+    <string name="add_rule_tag_placeholder">E.g. Delivery, Client, Spam</string>
+    <string name="add_rule_type_label">Rule type</string>
+    <string name="add_rule_scope_label">Applies to:</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_cancel">Cancel</string>
+
+    <!-- History tab -->
+    <string name="stat_blocked">Blocked</string>
+    <string name="stat_allowed">Allowed</string>
+    <string name="btn_clear_history">Clear history</string>
+    <string name="empty_history_title">No calls recorded yet</string>
+    <string name="empty_history_body">Here you will see every screened call, which physical SIM or eSIM received it, and the exact reason.</string>
+    <string name="outcome_allowed">Allowed</string>
+    <string name="outcome_blocked">Blocked</string>
+    <string name="outcome_anti_voicemail">Hung up (anti-voicemail)</string>
+    <string name="quick_allow">+ Allow</string>
+    <string name="quick_block">+ Block</string>
+
+    <!-- Rule simulator dialog -->
+    <string name="sim_dialog_title">Rule simulator</string>
+    <string name="sim_dialog_desc">Test how SimWall responds using your real contacts and active rules without needing a second phone.</string>
+    <string name="diag_title">Live diagnostics</string>
+    <string name="diag_role">Call Screening role</string>
+    <string name="diag_perms">Phone &amp; contacts permissions</string>
+    <string name="diag_battery">Unrestricted battery</string>
+    <string name="diag_monitor">Multi-SIM Monitor active</string>
+    <string name="diag_ok">OK</string>
+    <string name="diag_check">Check</string>
+    <string name="sim_dialog_receiving_line">Receiving line</string>
+    <string name="sim_dialog_sample_spam">Sample spam</string>
+    <string name="sim_dialog_private_number">Private number</string>
+    <string name="sim_dialog_number_label">Number to test</string>
+    <string name="sim_dialog_number_placeholder">Enter a contact or unknown number</string>
+    <string name="sim_result_allowed">Call ALLOWED</string>
+    <string name="sim_result_blocked_reject">Call BLOCKED (Reject)</string>
+    <string name="sim_result_blocked_av">Call BLOCKED (Anti-voicemail)</string>
+    <string name="sim_result_line">Line: %1$s</string>
+    <string name="sim_result_contact_found">Contacts: Found (%1$s)</string>
+    <string name="sim_result_contact_default">Contact</string>
+    <string name="sim_result_contact_missing">Contacts: Not saved</string>
+    <string name="sim_result_reason">Reason: %1$s</string>
+    <string name="btn_simulate">Simulate</string>
+    <string name="btn_close">Close</string>
+
+    <!-- Decision engine & telecom strings -->
+    <string name="caller_private">Private number</string>
+    <string name="caller_unknown">Unknown</string>
+    <string name="sim_emergency">Emergency</string>
+    <string name="sim_unidentified">Unidentified SIM</string>
+    <string name="sim_undistinguished">Undistinguished SIM</string>
+    <string name="reason_emergency">Emergency call</string>
+    <string name="reason_allowed_tag">Allowed (%1$s)</string>
+    <string name="reason_blocked_tag">Blocked (%1$s)</string>
+    <string name="reason_outside_schedule_suffix">" (outside schedule)"</string>
+    <string name="reason_private_blocked">Private number blocked</string>
+    <string name="reason_private_allowed">Private number allowed</string>
+    <string name="reason_allow_all">Line allows all calls</string>
+    <string name="reason_in_contacts">Saved contact</string>
+    <string name="reason_recently_dialed">Recently dialed by you</string>
+    <string name="reason_repeated_call">Repeated call (urgent)</string>
+    <string name="reason_not_in_contacts">Not in contacts</string>
+    <string name="reason_blocked_outside_schedule">Blocked outside schedule</string>
+    <string name="reason_block_all">All calls blocked on this line</string>
+    <string name="reason_blocked_on_sim">Blocked on %1$s</string>
+    <string name="reason_allowed_safety_enable_monitor">Allowed for safety (enable Multi-SIM Monitor)</string>
+    <string name="reason_allowed_safety_no_sim">Allowed for safety (system did not report which SIM rang)</string>
+    <string name="reason_missing_answer_perm">Missing Answer Phone Calls permission to hang up in Multi-SIM mode</string>
+    <string name="method_emergency">Emergency exemption</string>
+    <string name="method_no_perms_sims">No permissions/SIMs</string>
+    <string name="method_single_sim">Single active SIM</string>
+    <string name="method_per_sim_monitor">Per-SIM monitor</string>
+    <string name="method_deferred_monitor">Deferred to per-SIM monitor</string>
+    <string name="method_phone_account_number">PhoneAccount (number)</string>
+    <string name="method_phone_account_label">PhoneAccount (label)</string>
+    <string name="method_av_receiver">Anti-voicemail (CallStateReceiver)</string>
+    <string name="method_av_monitor">Anti-voicemail (monitor)</string>
+    <string name="method_callback_unique">TelephonyCallback (unique)</string>
+    <string name="method_callstate_unique">callStateForSub (unique)</string>
+    <string name="method_multiple_ringing">Multiple SIMs reported RINGING</string>
+    <string name="method_no_slot_signal">No slot signal</string>
+
+    <!-- About & Changelog -->
+    <string name="release_date_current">Dec 26, 2026</string>
+    <string name="about_credits_title">Credits</string>
+    <string name="about_privacy_line">100% local on your device • No ads or tracking</string>
+    <string name="about_changelog_title">Changelog</string>
+    <string name="cl_130_1">Full English and Spanish localization following your device language automatically.</string>
+    <string name="cl_121_1">Improved SIM/eSIM phone number lookup with 3 fallback sources (SubscriptionManager, TelephonyManager, and PhoneAccount) and automatic READ_PHONE_NUMBERS request on upgrade.</string>
+    <string name="cl_121_2">Updated all labels to Multi-SIM to clearly support devices with 2, 3, or more active lines (physical SIMs and eSIMs).</string>
+    <string name="cl_120_1">Automatic emergency call exemption (911/112 and callbacks for 60 min after dialing emergency services).</string>
+    <string name="cl_120_2">VoIP guard in Anti-voicemail: detects active WhatsApp, Teams, or Meet calls via AudioManager so your audio is never interrupted.</string>
+    <string name="cl_120_3">Added READ_PHONE_NUMBERS permission to display each SIM/eSIM number and improve Samsung SIM matching.</string>
+    <string name="cl_120_4">New optional toggles: hide blocked calls from the Phone app log, allow recently dialed numbers (7 days), and allow repeated urgent calls (2 attempts in 5 min).</string>
+    <string name="cl_112_1">Static CallStateReceiver with disk persistence (battle-tested on Samsung One UI): Anti-voicemail keeps working even when Doze pauses background services.</string>
+    <string name="cl_112_2">Active-call protection: if you are already on a call, rejects instead of answering so your current call is never put on hold.</string>
+    <string name="cl_112_3">New Rule Simulator and live diagnostics to test your lines and real contacts without a second phone.</string>
+    <string name="cl_111_1">Critical fix for Samsung Dual-SIM/eSIM phones: prevented Slot 1 from consuming Slot 2\'s pending Anti-voicemail block.</string>
+    <string name="cl_111_2">Improved SIM detection via PhoneAccount, native PHONE_STATE extras, and anti-collision window for per-SIM callbacks.</string>
+    <string name="cl_111_3">More reliable VoLTE Anti-voicemail: waits for OFFHOOK confirmation with automatic hangup retry.</string>
+    <string name="cl_110_1">Complete Material 3 redesign unified with Shakely, with automatic Light and Dark themes.</string>
+    <string name="cl_110_2">Native Edge-to-Edge layout without double top or bottom bar padding.</string>
+    <string name="cl_110_3">New changelog, release date, and credits sheet.</string>
+    <string name="cl_101_1">Live alert when Android battery restrictions are active on SimWall, with direct shortcut to app settings.</string>
+    <string name="cl_100_1">Initial SimWall release: independent rules for physical SIM and eSIM, Anti-voicemail mode, per-line schedules, allow/block lists, and call history.</string>
 </resources>

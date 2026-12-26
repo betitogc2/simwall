@@ -50,24 +50,26 @@ class CallStateReceiver : BroadcastReceiver() {
 
                 // Record in history if not already logged
                 if (coordinator.markCallHandledIfNew(pending.rawNumber, pending.isPrivate)) {
+                    val privateLabel = context.getString(com.simguard.app.R.string.caller_private)
+                    val unknownLabel = context.getString(com.simguard.app.R.string.caller_unknown)
+                    val displayNumber = if (pending.isPrivate) privateLabel else pending.rawNumber.ifBlank { unknownLabel }
                     app.repository.recordCall(
                         CallLogEntry(
                             id = UUID.randomUUID().toString(),
                             timestampMs = System.currentTimeMillis(),
-                            phoneNumber = if (pending.isPrivate) "Número privado" else (pending.rawNumber.ifBlank { "Desconocido" }),
+                            phoneNumber = displayNumber,
                             contactName = pending.contactName,
                             subscriptionId = pending.subscriptionId,
                             simLabel = pending.simLabel,
                             isEmbedded = pending.isEmbedded,
                             outcome = CallOutcome.BLOCKED_ANTI_VOICEMAIL,
                             reason = pending.reason,
-                            detectionMethod = "Anti-buzón (CallStateReceiver)"
+                            detectionMethod = context.getString(com.simguard.app.R.string.method_av_receiver)
                         )
                     )
                     if (app.repository.notifyOnBlocked.value) {
                         coordinator.showBlockedCallNotification(
-                            displayCaller = pending.contactName
-                                ?: if (pending.isPrivate) "Número privado" else pending.rawNumber.ifBlank { "Desconocido" },
+                            displayCaller = pending.contactName ?: displayNumber,
                             simLabel = pending.simLabel,
                             reason = pending.reason,
                             outcome = CallOutcome.BLOCKED_ANTI_VOICEMAIL

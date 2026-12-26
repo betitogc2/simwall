@@ -19,6 +19,8 @@ import com.simguard.app.domain.CallDecisionEngine
 import com.simguard.app.domain.CallLogEntry
 import com.simguard.app.domain.CallOutcome
 import com.simguard.app.domain.PhoneNumberMatcher
+import com.simguard.app.ui.fromContext
+import com.simguard.app.ui.localizedTitle
 import java.util.UUID
 
 /**
@@ -62,7 +64,11 @@ class SimGuardCallScreeningService : CallScreeningService() {
             presentation == TelecomManager.PRESENTATION_UNKNOWN ||
             PhoneNumberMatcher.isPrivateNumber(rawNumber)
 
-        val displayCaller = if (isPrivate) "Número privado" else (rawNumber ?: "Desconocido")
+        val displayCaller = if (isPrivate) {
+            getString(com.simguard.app.R.string.caller_private)
+        } else {
+            rawNumber ?: getString(com.simguard.app.R.string.caller_unknown)
+        }
 
         // Highest priority safety check: never block emergency calls or post-911 callbacks
         val isEmergency = isEmergencyCall(callDetails, rawNumber, repo.isWithinEmergencyCallbackWindow())
@@ -75,11 +81,11 @@ class SimGuardCallScreeningService : CallScreeningService() {
                     phoneNumber = displayCaller,
                     contactName = null,
                     subscriptionId = null,
-                    simLabel = "Emergencia",
+                    simLabel = getString(com.simguard.app.R.string.sim_emergency),
                     isEmbedded = null,
                     outcome = CallOutcome.ALLOWED,
-                    reason = "Llamada de emergencia",
-                    detectionMethod = "Exención de emergencia"
+                    reason = getString(com.simguard.app.R.string.reason_emergency),
+                    detectionMethod = getString(com.simguard.app.R.string.method_emergency)
                 )
             )
             respondAllow(callDetails)
@@ -134,10 +140,10 @@ class SimGuardCallScreeningService : CallScreeningService() {
                         phoneNumber = displayCaller,
                         contactName = contactMatch.displayName,
                         subscriptionId = null,
-                        simLabel = "SIM no identificada",
+                        simLabel = getString(com.simguard.app.R.string.sim_unidentified),
                         isEmbedded = null,
                         outcome = CallOutcome.ALLOWED,
-                        reason = "Permitida por seguridad (activa el Monitor Multi-SIM)",
+                        reason = getString(com.simguard.app.R.string.reason_allowed_safety_enable_monitor),
                         detectionMethod = resolved.method
                     )
                 )
@@ -146,6 +152,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
             return
         }
 
+        val simLabel = sim.localizedTitle(this)
         val simRule = repo.getOrCreateRule(sim)
         val decision = CallDecisionEngine.evaluate(
             incomingNumber = rawNumber,
@@ -156,7 +163,8 @@ class SimGuardCallScreeningService : CallScreeningService() {
             numberRules = repo.numberRules.value,
             isEmergency = false,
             isRecentlyDialed = isRecentlyDialed,
-            isRepeatedCall = isRepeatedCall
+            isRepeatedCall = isRepeatedCall,
+            strings = com.simguard.app.domain.DecisionReasonStrings.fromContext(this)
         )
 
         if (!decision.shouldBlock) {
@@ -168,7 +176,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
                     phoneNumber = displayCaller,
                     contactName = contactMatch.displayName,
                     subscriptionId = sim.subscriptionId,
-                    simLabel = sim.formattedTitle,
+                    simLabel = simLabel,
                     isEmbedded = sim.isEmbedded,
                     outcome = CallOutcome.ALLOWED,
                     reason = decision.reason,
@@ -201,7 +209,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
                     isPrivate = isPrivate,
                     contactName = contactMatch.displayName,
                     subscriptionId = sim.subscriptionId,
-                    simLabel = sim.formattedTitle,
+                    simLabel = simLabel,
                     isEmbedded = sim.isEmbedded,
                     reason = decision.reason,
                     timestampMs = nowWallMs
@@ -248,7 +256,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
                 phoneNumber = displayCaller,
                 contactName = contactMatch.displayName,
                 subscriptionId = sim.subscriptionId,
-                simLabel = sim.formattedTitle,
+                simLabel = simLabel,
                 isEmbedded = sim.isEmbedded,
                 outcome = CallOutcome.BLOCKED_REJECT,
                 reason = decision.reason,
@@ -259,7 +267,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
         if (repo.notifyOnBlocked.value) {
             app.callStateCoordinator.showBlockedCallNotification(
                 displayCaller = contactMatch.displayName ?: displayCaller,
-                simLabel = sim.formattedTitle,
+                simLabel = simLabel,
                 reason = decision.reason,
                 outcome = CallOutcome.BLOCKED_REJECT
             )

@@ -22,6 +22,8 @@ import androidx.core.content.ContextCompat
 import com.simguard.app.domain.SimInfoUi
 import com.simguard.app.telecom.DualSimMonitorService
 import com.simguard.app.ui.SimGuardScreen
+import com.simguard.app.ui.fromContext
+import com.simguard.app.ui.localizedTitle
 import com.simguard.app.ui.theme.SimGuardTheme
 
 class MainActivity : ComponentActivity() {
@@ -159,11 +161,12 @@ class MainActivity : ComponentActivity() {
                             numberRules = app.repository.numberRules.value,
                             isEmergency = isEmergency,
                             isRecentlyDialed = isRecentlyDialed,
-                            isRepeatedCall = isRepeatedCall
+                            isRepeatedCall = isRepeatedCall,
+                            strings = com.simguard.app.domain.DecisionReasonStrings.fromContext(this)
                         )
                         com.simguard.app.ui.SimulatedCallResult(
-                            simTitle = sim.formattedTitle,
-                            displayNumber = if (isPrivate) "Número privado" else rawNumber,
+                            simTitle = sim.localizedTitle(this),
+                            displayNumber = if (isPrivate) getString(R.string.caller_private) else rawNumber,
                             contactName = contactMatch.displayName,
                             isInContacts = contactMatch.isContact,
                             decision = decision
