@@ -133,6 +133,10 @@
     <string name="stat_blocked">Blocked</string>
     <string name="stat_allowed">Allowed</string>
     <string name="btn_clear_history">Clear history</string>
+    <string name="clear_history_dialog_title">Clear call history?</string>
+    <string name="clear_history_dialog_body">All %1$d recorded calls in SimWall will be removed. Your rules and allow/block lists will not be affected.</string>
+    <string name="btn_delete_all">Delete all</string>
+    <string name="cd_delete_history_entry">Delete call from history</string>
     <string name="empty_history_title">No calls recorded yet</string>
     <string name="empty_history_body">Here you will see every screened call, which physical SIM or eSIM received it, and the exact reason.</string>
     <string name="outcome_allowed">Allowed</string>
@@ -209,6 +213,7 @@
     <string name="about_credits_title">Credits</string>
     <string name="about_privacy_line">100% local on your device • No ads or tracking</string>
     <string name="about_changelog_title">Changelog</string>
+    <string name="cl_131_1">Improved call history deletion: delete individual call records or clear all history with a confirmation dialog.</string>
     <string name="cl_130_1">Full English and Spanish localization following your device language automatically.</string>
     <string name="cl_121_1">Improved SIM/eSIM phone number lookup with 3 fallback sources (SubscriptionManager, TelephonyManager, and PhoneAccount) and automatic READ_PHONE_NUMBERS request on upgrade.</string>
     <string name="cl_121_2">Updated all labels to Multi-SIM to clearly support devices with 2, 3, or more active lines (physical SIMs and eSIMs).</string>

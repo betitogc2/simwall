@@ -134,6 +134,9 @@ class MainActivity : ComponentActivity() {
                     onRemoveNumberRule = { id ->
                         app.repository.removeNumberRule(id)
                     },
+                    onRemoveHistoryEntry = { id ->
+                        app.repository.removeCallHistoryEntry(id)
+                    },
                     onClearHistory = {
                         app.repository.clearCallHistory()
                     },

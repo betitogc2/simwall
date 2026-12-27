@@ -149,6 +149,7 @@ fun SimGuardScreen(
     onUpdateSimRule: (SimRule) -> Unit,
     onAddNumberRule: (rawNumber: String, label: String, type: NumberRuleType, subId: Int?) -> Unit,
     onRemoveNumberRule: (String) -> Unit,
+    onRemoveHistoryEntry: (String) -> Unit,
     onClearHistory: () -> Unit,
     onSimulateCall: (sim: SimInfoUi, rawNumber: String, isPrivate: Boolean) -> SimulatedCallResult
 ) {
@@ -315,6 +316,7 @@ fun SimGuardScreen(
                         prefillSubId = subId
                         showAddRuleDialog = true
                     },
+                    onRemoveEntry = onRemoveHistoryEntry,
                     onClearHistory = onClearHistory
                 )
             }
@@ -1328,6 +1330,7 @@ private fun HistoryTabContent(
     contentPadding: PaddingValues,
     history: List<CallLogEntry>,
     onQuickAddRule: (number: String, type: NumberRuleType, subId: Int?) -> Unit,
+    onRemoveEntry: (String) -> Unit,
     onClearHistory: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -1336,6 +1339,7 @@ private fun HistoryTabContent(
     val blockedCount = remember(history) { history.count { it.outcome != CallOutcome.ALLOWED } }
     val allowedCount = remember(history) { history.count { it.outcome == CallOutcome.ALLOWED } }
     val dateFormatter = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
+    var showClearConfirm by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -1366,11 +1370,24 @@ private fun HistoryTabContent(
 
         if (history.isNotEmpty()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onClearHistory) {
-                    Text(stringResource(R.string.btn_clear_history), color = colorScheme.onSurfaceVariant)
+                TextButton(onClick = { showClearConfirm = true }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Delete,
+                        contentDescription = null,
+                        tint = colorScheme.error,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.btn_clear_history),
+                        color = colorScheme.error,
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         } else {
@@ -1492,23 +1509,37 @@ private fun HistoryTabContent(
                                 Text(
                                     text = "${dateFormatter.format(Date(entry.timestampMs))} • ${entry.detectionMethod}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    color = colorScheme.onSurfaceVariant
+                                    color = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
                                 )
 
-                                if (entry.phoneNumber.any { it.isDigit() }) {
-                                    TextButton(
-                                        onClick = {
-                                            onQuickAddRule(
-                                                entry.phoneNumber,
-                                                if (isBlocked) NumberRuleType.WHITELIST else NumberRuleType.BLACKLIST,
-                                                entry.subscriptionId
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (entry.phoneNumber.any { it.isDigit() }) {
+                                        TextButton(
+                                            onClick = {
+                                                onQuickAddRule(
+                                                    entry.phoneNumber,
+                                                    if (isBlocked) NumberRuleType.WHITELIST else NumberRuleType.BLACKLIST,
+                                                    entry.subscriptionId
+                                                )
+                                            }
+                                        ) {
+                                            Text(
+                                                text = stringResource(if (isBlocked) R.string.quick_allow else R.string.quick_block),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (isBlocked) semantic.success else colorScheme.error
                                             )
                                         }
+                                    }
+                                    IconButton(
+                                        onClick = { onRemoveEntry(entry.id) },
+                                        modifier = Modifier.size(36.dp)
                                     ) {
-                                        Text(
-                                            text = stringResource(if (isBlocked) R.string.quick_allow else R.string.quick_block),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (isBlocked) semantic.success else colorScheme.error
+                                        Icon(
+                                            imageVector = Icons.Rounded.Delete,
+                                            contentDescription = stringResource(R.string.cd_delete_history_entry),
+                                            tint = colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
@@ -1518,6 +1549,47 @@ private fun HistoryTabContent(
                 }
             }
         }
+    }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            containerColor = colorScheme.surfaceContainer,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
+            title = {
+                Text(
+                    text = stringResource(R.string.clear_history_dialog_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.clear_history_dialog_body, history.size),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onClearHistory()
+                        showClearConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colorScheme.error,
+                        contentColor = colorScheme.onError
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(stringResource(R.string.btn_delete_all))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) {
+                    Text(stringResource(R.string.btn_cancel))
+                }
+            }
+        )
     }
 }
 

@@ -132,7 +132,11 @@
     <!-- History tab -->
     <string name="stat_blocked">Bloqueadas</string>
     <string name="stat_allowed">Permitidas</string>
-    <string name="btn_clear_history">Limpiar historial</string>
+    <string name="btn_clear_history">Borrar historial</string>
+    <string name="clear_history_dialog_title">¿Borrar el historial?</string>
+    <string name="clear_history_dialog_body">Se eliminarán las %1$d llamadas registradas en SimWall. Tus reglas y listas blanca/negra no se modificarán.</string>
+    <string name="btn_delete_all">Borrar todo</string>
+    <string name="cd_delete_history_entry">Eliminar llamada del historial</string>
     <string name="empty_history_title">Aún no hay llamadas registradas</string>
     <string name="empty_history_body">Aquí verás cada llamada filtrada, si entró por tu SIM física o tu eSIM, y el motivo exacto.</string>
     <string name="outcome_allowed">Permitida</string>
@@ -209,6 +213,7 @@
     <string name="about_credits_title">Créditos</string>
     <string name="about_privacy_line">100% local en tu dispositivo • Sin anuncios ni rastreo</string>
     <string name="about_changelog_title">Historial de cambios</string>
+    <string name="cl_131_1">Borrado de historial mejorado: ahora puedes eliminar llamadas individuales o borrar todo el historial con confirmación.</string>
     <string name="cl_130_1">Soporte completo para inglés y español siguiendo automáticamente el idioma de tu teléfono.</string>
     <string name="cl_121_1">Lectura mejorada del número telefónico de cada SIM/eSIM con 3 fuentes de respaldo (SubscriptionManager, TelephonyManager y PhoneAccount) y solicitud automática de READ_PHONE_NUMBERS al actualizar.</string>
     <string name="cl_121_2">Etiquetas actualizadas a Multi-SIM en toda la app para soportar con claridad equipos con 2, 3 o más líneas activas (SIM físicas y eSIMs).</string>

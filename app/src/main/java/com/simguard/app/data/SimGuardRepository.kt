@@ -167,6 +167,12 @@ class SimGuardRepository(context: Context) {
         _callHistory.value = updated
     }
 
+    fun removeCallHistoryEntry(entryId: String) {
+        val updated = _callHistory.value.filterNot { it.id == entryId }
+        saveCallHistory(updated)
+        _callHistory.value = updated
+    }
+
     fun clearCallHistory() {
         prefs.edit().remove(KEY_CALL_HISTORY).apply()
         _callHistory.value = emptyList()
