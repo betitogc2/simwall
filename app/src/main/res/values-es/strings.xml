@@ -41,6 +41,11 @@
     <string name="monitor_stopped">Recomendado en Multi-SIM y necesario para modo Anti-buzón</string>
     <string name="notify_blocked_title">Notificar llamadas bloqueadas</string>
     <string name="notify_blocked_subtitle">Muestra un aviso discreto indicando qué línea bloqueó</string>
+    <string name="monitor_notif_title">Notificación fija del monitor</string>
+    <string name="monitor_notif_hidden">Oculta • El monitor sigue activo en segundo plano</string>
+    <string name="monitor_notif_visible">Visible • Apaga este canal en Android para ocultarla sin detener la protección</string>
+    <string name="btn_hide">Ocultar</string>
+    <string name="btn_manage">Ajustar</string>
     <string name="skip_call_log_title">Ocultar bloqueadas en app Teléfono</string>
     <string name="skip_call_log_subtitle">Mantiene limpio Recientes (siguen visibles en el Historial de SimWall)</string>
     <string name="btn_test_rules">Probar reglas y diagnóstico</string>
@@ -213,6 +218,7 @@
     <string name="about_credits_title">Créditos</string>
     <string name="about_privacy_line">100% local en tu dispositivo • Sin anuncios ni rastreo</string>
     <string name="about_changelog_title">Historial de cambios</string>
+    <string name="cl_132_1">Nuevo acceso directo en 1 toque para ocultar la notificación fija del Monitor Multi-SIM sin detener la protección, y limpieza inmediata de alertas al desactivar notificaciones de llamadas bloqueadas.</string>
     <string name="cl_131_1">Borrado de historial mejorado: ahora puedes eliminar llamadas individuales o borrar todo el historial con confirmación.</string>
     <string name="cl_130_1">Soporte completo para inglés y español siguiendo automáticamente el idioma de tu teléfono.</string>
     <string name="cl_121_1">Lectura mejorada del número telefónico de cada SIM/eSIM con 3 fuentes de respaldo (SubscriptionManager, TelephonyManager y PhoneAccount) y solicitud automática de READ_PHONE_NUMBERS al actualizar.</string>

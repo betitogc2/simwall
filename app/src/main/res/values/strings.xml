@@ -41,6 +41,11 @@
     <string name="monitor_stopped">Recommended for Multi-SIM and required for Anti-voicemail mode</string>
     <string name="notify_blocked_title">Notify on blocked calls</string>
     <string name="notify_blocked_subtitle">Shows a discreet alert with the line that blocked the call</string>
+    <string name="monitor_notif_title">Persistent monitor notification</string>
+    <string name="monitor_notif_hidden">Hidden • Background monitor keeps running normally</string>
+    <string name="monitor_notif_visible">Visible • Turn off this Android channel to hide it without stopping protection</string>
+    <string name="btn_hide">Hide</string>
+    <string name="btn_manage">Settings</string>
     <string name="skip_call_log_title">Hide blocked calls in Phone app</string>
     <string name="skip_call_log_subtitle">Keeps Recents clean (still visible in SimWall History)</string>
     <string name="btn_test_rules">Test rules &amp; diagnostics</string>
@@ -213,6 +218,7 @@
     <string name="about_credits_title">Credits</string>
     <string name="about_privacy_line">100% local on your device • No ads or tracking</string>
     <string name="about_changelog_title">Changelog</string>
+    <string name="cl_132_1">Added 1-tap shortcut to hide the persistent Multi-SIM monitor notification without stopping background protection, and auto-dismisses active blocked-call alerts when notifications are turned off.</string>
     <string name="cl_131_1">Improved call history deletion: delete individual call records or clear all history with a confirmation dialog.</string>
     <string name="cl_130_1">Full English and Spanish localization following your device language automatically.</string>
     <string name="cl_121_1">Improved SIM/eSIM phone number lookup with 3 fallback sources (SubscriptionManager, TelephonyManager, and PhoneAccount) and automatic READ_PHONE_NUMBERS request on upgrade.</string>

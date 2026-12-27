@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private var hasCallScreeningRole by mutableStateOf(false)
     private var hasRequiredPermissions by mutableStateOf(false)
     private var isIgnoringBatteryOptimizations by mutableStateOf(true)
+    private var isMonitorNotificationHidden by mutableStateOf(false)
     private var askedPermissionsOnce = false
 
     private val roleLauncher = registerForActivityResult(
@@ -95,12 +96,14 @@ class MainActivity : ComponentActivity() {
                     allowRecentDialed = allowRecentDialed,
                     allowRepeatedCalls = allowRepeatedCalls,
                     isMonitorRunning = isMonitorRunning,
+                    isMonitorNotificationHidden = isMonitorNotificationHidden,
                     hasCallScreeningRole = hasCallScreeningRole,
                     hasRequiredPermissions = hasRequiredPermissions,
                     isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
                     onRequestCallScreeningRole = { requestCallScreeningRole() },
                     onRequestPermissions = { requestAllPermissions() },
                     onOpenBatterySettings = { openBatterySettings() },
+                    onOpenMonitorNotificationSettings = { openMonitorNotificationSettings() },
                     onRefreshSims = { refreshSystemState() },
                     onToggleMaster = { enabled ->
                         app.repository.setMasterEnabled(enabled)
@@ -108,6 +111,9 @@ class MainActivity : ComponentActivity() {
                     },
                     onToggleNotifyOnBlocked = { enabled ->
                         app.repository.setNotifyOnBlocked(enabled)
+                        if (!enabled) {
+                            app.callStateCoordinator.cancelBlockedCallNotifications()
+                        }
                     },
                     onToggleDualSimFallback = { enabled ->
                         app.repository.setDualSimFallbackEnabled(enabled)
@@ -216,10 +222,27 @@ class MainActivity : ComponentActivity() {
 
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         isIgnoringBatteryOptimizations = powerManager.isIgnoringBatteryOptimizations(packageName)
+        isMonitorNotificationHidden = DualSimMonitorService.isMonitorNotificationHidden(this)
 
         val sims = app.simInspector.getActiveSims()
         app.repository.ensureDefaultRulesForSims(sims)
         detectedSims = sims
+    }
+
+    private fun openMonitorNotificationSettings() {
+        DualSimMonitorService.ensureMonitorChannel(this)
+        val channelIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            putExtra(Settings.EXTRA_CHANNEL_ID, DualSimMonitorService.CHANNEL_ID)
+        }
+        val appNotifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        }
+        when {
+            channelIntent.resolveActivity(packageManager) != null -> startActivity(channelIntent)
+            appNotifIntent.resolveActivity(packageManager) != null -> startActivity(appNotifIntent)
+            else -> openAppDetailsSettings()
+        }
     }
 
     private fun openAppDetailsSettings() {

@@ -44,6 +44,11 @@ private data class ChangelogRelease(
 
 private val SimWallChangelog = listOf(
     ChangelogRelease(
+        version = "v1.3.2",
+        dateRes = R.string.release_date_current,
+        highlightResIds = listOf(R.string.cl_132_1)
+    ),
+    ChangelogRelease(
         version = "v1.3.1",
         dateRes = R.string.release_date_current,
         highlightResIds = listOf(R.string.cl_131_1)
@@ -95,7 +100,7 @@ private val SimWallChangelog = listOf(
     )
 )
 
-const val SIMWALL_VERSION_LABEL = "v1.3.1"
+const val SIMWALL_VERSION_LABEL = "v1.3.2"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

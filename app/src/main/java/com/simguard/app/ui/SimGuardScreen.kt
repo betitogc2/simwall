@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
@@ -133,12 +134,14 @@ fun SimGuardScreen(
     allowRecentDialed: Boolean,
     allowRepeatedCalls: Boolean,
     isMonitorRunning: Boolean,
+    isMonitorNotificationHidden: Boolean,
     hasCallScreeningRole: Boolean,
     hasRequiredPermissions: Boolean,
     isIgnoringBatteryOptimizations: Boolean,
     onRequestCallScreeningRole: () -> Unit,
     onRequestPermissions: () -> Unit,
     onOpenBatterySettings: () -> Unit,
+    onOpenMonitorNotificationSettings: () -> Unit,
     onRefreshSims: () -> Unit,
     onToggleMaster: (Boolean) -> Unit,
     onToggleNotifyOnBlocked: (Boolean) -> Unit,
@@ -281,6 +284,7 @@ fun SimGuardScreen(
                     allowRecentDialed = allowRecentDialed,
                     allowRepeatedCalls = allowRepeatedCalls,
                     isMonitorRunning = isMonitorRunning,
+                    isMonitorNotificationHidden = isMonitorNotificationHidden,
                     hasCallScreeningRole = hasCallScreeningRole,
                     hasRequiredPermissions = hasRequiredPermissions,
                     isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
@@ -288,6 +292,7 @@ fun SimGuardScreen(
                     onRequestCallScreeningRole = onRequestCallScreeningRole,
                     onRequestPermissions = onRequestPermissions,
                     onOpenBatterySettings = onOpenBatterySettings,
+                    onOpenMonitorNotificationSettings = onOpenMonitorNotificationSettings,
                     onRefreshSims = onRefreshSims,
                     onToggleMaster = onToggleMaster,
                     onToggleNotifyOnBlocked = onToggleNotifyOnBlocked,
@@ -366,6 +371,7 @@ private fun LinesTabContent(
     allowRecentDialed: Boolean,
     allowRepeatedCalls: Boolean,
     isMonitorRunning: Boolean,
+    isMonitorNotificationHidden: Boolean,
     hasCallScreeningRole: Boolean,
     hasRequiredPermissions: Boolean,
     isIgnoringBatteryOptimizations: Boolean,
@@ -373,6 +379,7 @@ private fun LinesTabContent(
     onRequestCallScreeningRole: () -> Unit,
     onRequestPermissions: () -> Unit,
     onOpenBatterySettings: () -> Unit,
+    onOpenMonitorNotificationSettings: () -> Unit,
     onRefreshSims: () -> Unit,
     onToggleMaster: (Boolean) -> Unit,
     onToggleNotifyOnBlocked: (Boolean) -> Unit,
@@ -524,6 +531,59 @@ private fun LinesTabContent(
                     checkedThumbColor = colorScheme.onPrimary,
                     onCheckedChange = onToggleNotifyOnBlocked
                 )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = colorScheme.outlineVariant
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsOff,
+                            contentDescription = null,
+                            tint = if (isMonitorNotificationHidden) semantic.success else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.monitor_notif_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (isMonitorNotificationHidden) R.string.monitor_notif_hidden
+                                    else R.string.monitor_notif_visible
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedButton(
+                        onClick = onOpenMonitorNotificationSettings,
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(if (isMonitorNotificationHidden) R.string.btn_manage else R.string.btn_hide),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
 
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = 12.dp),

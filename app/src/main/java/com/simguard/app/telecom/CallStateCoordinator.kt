@@ -303,6 +303,16 @@ class CallStateCoordinator(private val context: Context?) {
         manager.notify(notifId, notification)
     }
 
+    fun cancelBlockedCallNotifications() {
+        val ctx = context ?: return
+        val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        runCatching {
+            manager.activeNotifications
+                .filter { it.notification.channelId == BLOCKED_CHANNEL_ID }
+                .forEach { manager.cancel(it.id) }
+        }
+    }
+
     companion object {
         private const val BLOCKED_CHANNEL_ID = "simguard_blocked_calls"
         private const val PREFS_NAME = "simguard_temp_call_state"

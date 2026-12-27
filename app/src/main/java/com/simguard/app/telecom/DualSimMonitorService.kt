@@ -717,15 +717,7 @@ class DualSimMonitorService : Service() {
     }
 
     private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.channel_monitor_name),
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = getString(R.string.channel_monitor_desc)
-            setShowBadge(false)
-        }
-        notificationManager.createNotificationChannel(channel)
+        ensureMonitorChannel(this)
     }
 
     private fun buildNotification(sims: List<SimInfoUi>): Notification {
@@ -772,11 +764,31 @@ class DualSimMonitorService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "simguard_monitor_channel"
+        const val CHANNEL_ID = "simguard_monitor_channel"
         private const val NOTIFICATION_ID = 2001
         private const val FALLBACK_DEBOUNCE_MS = 160L
         const val ACTION_START = "com.simwall.callfilter.action.START"
         const val ACTION_STOP = "com.simwall.callfilter.action.STOP"
+
+        fun ensureMonitorChannel(context: Context) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.channel_monitor_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = context.getString(R.string.channel_monitor_desc)
+                setShowBadge(false)
+            }
+            nm.createNotificationChannel(channel)
+        }
+
+        fun isMonitorNotificationHidden(context: Context): Boolean {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+            if (!nm.areNotificationsEnabled()) return true
+            val channel = nm.getNotificationChannel(CHANNEL_ID) ?: return false
+            return channel.importance == NotificationManager.IMPORTANCE_NONE
+        }
 
         fun start(context: Context) {
             val intent = Intent(context, DualSimMonitorService::class.java).apply {
