@@ -16,12 +16,18 @@
 
     <!-- Top bar & navigation -->
     <string name="status_protected">Protected</string>
+    <string name="status_paused">Paused</string>
     <string name="status_setup">Setup</string>
     <string name="cd_about_sheet">About, changelog and credits</string>
     <string name="cd_add_number">Add number</string>
     <string name="tab_lines">Lines</string>
     <string name="tab_lists">Lists</string>
     <string name="tab_history">History</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="tile_active">Protected</string>
+    <string name="tile_paused">Paused</string>
+    <string name="tile_paused_until">Paused until %1$s</string>
 
     <!-- Setup & battery banners -->
     <string name="setup_banner_title">Complete initial setup</string>
@@ -32,10 +38,19 @@
     <string name="battery_banner_body">Android may stop the Multi-SIM Monitor in the background. Tap the button and choose Battery → Unrestricted to keep your lines protected.</string>
     <string name="battery_banner_action">Remove battery restriction</string>
 
-    <!-- Global controls -->
+    <!-- Global controls & temporary pause -->
     <string name="global_protection_title">Master protection</string>
     <string name="global_protection_on">Filtering according to each SIM\'s rules</string>
-    <string name="global_protection_off">Temporarily paused</string>
+    <string name="global_protection_off">Paused manually</string>
+    <string name="global_protection_paused_until">Paused until %1$s • Resumes automatically</string>
+    <string name="pause_quick_title">Quick temporary pause</string>
+    <string name="pause_banner_title">Protection paused until %1$s</string>
+    <string name="pause_banner_body">All incoming calls are currently allowed. SimWall will resume automatically when the timer ends.</string>
+    <string name="btn_resume_now">Resume now</string>
+    <string name="pause_30m">30 min</string>
+    <string name="pause_1h">1 h</string>
+    <string name="pause_2h">2 h</string>
+    <string name="pause_tile_tip">Tip: Add the SimWall tile to Android Quick Settings to pause or resume for 1 hour in 1 tap.</string>
     <string name="monitor_title">Background Multi-SIM Monitor</string>
     <string name="monitor_running">Active • Detects physical SIM &amp; eSIM even when the system hides the slot</string>
     <string name="monitor_stopped">Recommended for Multi-SIM and required for Anti-voicemail mode</string>
@@ -96,13 +111,30 @@
     <string name="day_sat">S</string>
     <string name="day_sun">S</string>
 
-    <!-- Smart exceptions & voicemail tip -->
+    <!-- Smart exceptions & backup -->
     <string name="smart_exceptions_title">Smart exceptions (Contacts only)</string>
     <string name="allow_recent_dialed_title">Allow if I dialed them recently</string>
     <string name="allow_recent_dialed_subtitle">Lets callbacks through from numbers you called in the last 7 days</string>
     <string name="allow_repeated_title">Allow repeated call</string>
     <string name="allow_repeated_subtitle">Lets a 2nd attempt within 5 min through for possible emergencies</string>
     <string name="emergency_note">Emergency calls (911/112 and callbacks for 60 min) are always allowed automatically.</string>
+    <string name="backup_card_title">Backup &amp; data</string>
+    <string name="backup_card_subtitle">Export or restore your SIM rules, schedules, and allow/block lists locally as JSON. No cloud or extra permissions required.</string>
+    <string name="btn_export_backup">Export JSON</string>
+    <string name="btn_restore_backup">Restore JSON</string>
+    <string name="toast_backup_saved">Backup saved successfully</string>
+    <string name="toast_backup_restored">Backup restored (%1$d SIM rules, %2$d list entries)</string>
+    <string name="toast_backup_error">Could not read backup: %1$s</string>
+    <string name="toast_csv_saved">Call history exported to CSV (%1$d calls)</string>
+    <string name="toast_csv_empty">No calls to export</string>
+    <string name="toast_csv_error">Could not export CSV</string>
+    <string name="csv_header_date">Date</string>
+    <string name="csv_header_number">Number</string>
+    <string name="csv_header_contact">Contact</string>
+    <string name="csv_header_line">Line</string>
+    <string name="csv_header_outcome">Outcome</string>
+    <string name="csv_header_reason">Reason</string>
+    <string name="csv_header_method">Method</string>
     <string name="voicemail_tip_title">Voicemail tip</string>
     <string name="voicemail_tip_body">With \"Reject / hang up\" the call ends without ringing; if your carrier forwards rejected calls to voicemail, enable \"Anti-voicemail\" (answers and hangs up immediately) or disable busy forwarding by dialing ##67# from your personal line.</string>
 
@@ -137,13 +169,20 @@
     <!-- History tab -->
     <string name="stat_blocked">Blocked</string>
     <string name="stat_allowed">Allowed</string>
+    <string name="history_search_placeholder">Search number, contact, SIM or reason…</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="filter_all">All</string>
+    <string name="btn_export_csv">Export CSV</string>
     <string name="btn_clear_history">Clear history</string>
+    <string name="btn_reset_filters">Reset filters</string>
     <string name="clear_history_dialog_title">Clear call history?</string>
     <string name="clear_history_dialog_body">All %1$d recorded calls in SimWall will be removed. Your rules and allow/block lists will not be affected.</string>
     <string name="btn_delete_all">Delete all</string>
     <string name="cd_delete_history_entry">Delete call from history</string>
     <string name="empty_history_title">No calls recorded yet</string>
     <string name="empty_history_body">Here you will see every screened call, which physical SIM or eSIM received it, and the exact reason.</string>
+    <string name="empty_history_filtered_title">No matching calls</string>
+    <string name="empty_history_filtered_body">Try clearing your search or selecting another SIM or filter.</string>
     <string name="outcome_allowed">Allowed</string>
     <string name="outcome_blocked">Blocked</string>
     <string name="outcome_anti_voicemail">Hung up (anti-voicemail)</string>
@@ -214,10 +253,14 @@
     <string name="method_no_slot_signal">No slot signal</string>
 
     <!-- About & Changelog -->
-    <string name="release_date_current">Dec 26, 2026</string>
+    <string name="release_date_current">Dec 27, 2026</string>
+    <string name="release_date_2026_12_26">Dec 26, 2026</string>
     <string name="about_credits_title">Credits</string>
     <string name="about_privacy_line">100% local on your device • No ads or tracking</string>
     <string name="about_changelog_title">Changelog</string>
+    <string name="cl_140_1">Quick temporary pause (30 min, 1 h, 2 h) with automatic resume, plus an Android Quick Settings Tile to pause or resume SimWall in 1 tap.</string>
+    <string name="cl_140_2">Local JSON backup &amp; restore for SIM rules, schedules, and allow/block lists, plus UTF-8 CSV call history export without extra permissions.</string>
+    <string name="cl_140_3">Live call history search bar and filters by outcome (Blocked / Allowed) and by SIM/eSIM line.</string>
     <string name="cl_132_1">Added 1-tap shortcut to hide the persistent Multi-SIM monitor notification without stopping background protection, and auto-dismisses active blocked-call alerts when notifications are turned off.</string>
     <string name="cl_131_1">Improved call history deletion: delete individual call records or clear all history with a confirmation dialog.</string>
     <string name="cl_130_1">Full English and Spanish localization following your device language automatically.</string>

@@ -49,6 +49,12 @@ fun NumberRuleType.localizedLabel(): String = when (this) {
     NumberRuleType.BLACKLIST -> stringResource(R.string.rule_blacklist)
 }
 
+fun CallOutcome.localizedLabel(context: Context): String = when (this) {
+    CallOutcome.ALLOWED -> context.getString(R.string.outcome_allowed)
+    CallOutcome.BLOCKED_REJECT -> context.getString(R.string.outcome_blocked)
+    CallOutcome.BLOCKED_ANTI_VOICEMAIL -> context.getString(R.string.outcome_anti_voicemail)
+}
+
 @Composable
 fun CallOutcome.localizedLabel(): String = when (this) {
     CallOutcome.ALLOWED -> stringResource(R.string.outcome_allowed)

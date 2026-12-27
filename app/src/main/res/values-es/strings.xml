@@ -16,12 +16,18 @@
 
     <!-- Top bar & navigation -->
     <string name="status_protected">Protegido</string>
+    <string name="status_paused">Pausado</string>
     <string name="status_setup">Configurar</string>
     <string name="cd_about_sheet">Acerca de, novedades y créditos</string>
     <string name="cd_add_number">Agregar número</string>
     <string name="tab_lines">Líneas</string>
     <string name="tab_lists">Listas</string>
     <string name="tab_history">Historial</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="tile_active">Protegido</string>
+    <string name="tile_paused">Pausado</string>
+    <string name="tile_paused_until">Pausado hasta %1$s</string>
 
     <!-- Setup & battery banners -->
     <string name="setup_banner_title">Completa la activación inicial</string>
@@ -32,10 +38,19 @@
     <string name="battery_banner_body">Android puede cerrar el Monitor Multi-SIM en segundo plano. Toca el botón y elige Batería → Sin restricciones para proteger tus líneas siempre.</string>
     <string name="battery_banner_action">Quitar restricción de batería</string>
 
-    <!-- Global controls -->
+    <!-- Global controls & temporary pause -->
     <string name="global_protection_title">Protección general</string>
     <string name="global_protection_on">Filtrando según las reglas de cada SIM</string>
-    <string name="global_protection_off">Pausado temporalmente</string>
+    <string name="global_protection_off">Pausado manualmente</string>
+    <string name="global_protection_paused_until">Pausado hasta %1$s • Se reanuda automáticamente</string>
+    <string name="pause_quick_title">Pausa temporal rápida</string>
+    <string name="pause_banner_title">Protección pausada hasta %1$s</string>
+    <string name="pause_banner_body">Todas las llamadas entrantes pasan libremente por ahora. SimWall se reactivará solo al terminar el tiempo.</string>
+    <string name="btn_resume_now">Reanudar ahora</string>
+    <string name="pause_30m">30 min</string>
+    <string name="pause_1h">1 h</string>
+    <string name="pause_2h">2 h</string>
+    <string name="pause_tile_tip">Tip: Agrega el botón de SimWall a los Ajustes rápidos de Android para pausar o reanudar 1 hora con 1 toque.</string>
     <string name="monitor_title">Monitor Multi-SIM en segundo plano</string>
     <string name="monitor_running">Activo • Detecta SIM física y eSIM incluso si el sistema oculta el slot</string>
     <string name="monitor_stopped">Recomendado en Multi-SIM y necesario para modo Anti-buzón</string>
@@ -96,13 +111,30 @@
     <string name="day_sat">S</string>
     <string name="day_sun">D</string>
 
-    <!-- Smart exceptions & voicemail tip -->
+    <!-- Smart exceptions & backup -->
     <string name="smart_exceptions_title">Excepciones inteligentes (Solo agenda)</string>
     <string name="allow_recent_dialed_title">Permitir si yo le marqué antes</string>
     <string name="allow_recent_dialed_subtitle">Deja pasar devoluciones de números a los que llamaste en los últimos 7 días</string>
     <string name="allow_repeated_title">Permitir llamada repetida</string>
     <string name="allow_repeated_subtitle">Deja pasar el 2° intento en menos de 5 min ante una posible urgencia</string>
     <string name="emergency_note">Emergencias (911/112 y devoluciones durante 60 min) siempre se permiten automáticamente.</string>
+    <string name="backup_card_title">Respaldo y datos</string>
+    <string name="backup_card_subtitle">Exporta o restaura tus reglas por SIM, horarios y listas blanca/negra localmente en formato JSON. Sin nube ni permisos extra.</string>
+    <string name="btn_export_backup">Exportar JSON</string>
+    <string name="btn_restore_backup">Restaurar JSON</string>
+    <string name="toast_backup_saved">Respaldo guardado correctamente</string>
+    <string name="toast_backup_restored">Respaldo restaurado (%1$d reglas de SIM, %2$d números en listas)</string>
+    <string name="toast_backup_error">No se pudo leer el respaldo: %1$s</string>
+    <string name="toast_csv_saved">Historial exportado a CSV (%1$d llamadas)</string>
+    <string name="toast_csv_empty">No hay llamadas para exportar</string>
+    <string name="toast_csv_error">No se pudo exportar el CSV</string>
+    <string name="csv_header_date">Fecha</string>
+    <string name="csv_header_number">Número</string>
+    <string name="csv_header_contact">Contacto</string>
+    <string name="csv_header_line">Línea</string>
+    <string name="csv_header_outcome">Resultado</string>
+    <string name="csv_header_reason">Motivo</string>
+    <string name="csv_header_method">Método</string>
     <string name="voicemail_tip_title">Tip sobre el buzón de voz</string>
     <string name="voicemail_tip_body">Con \"Rechazar / colgar\" la llamada se corta sin sonar; si tu operador desvía al buzón al colgar, activa \"Anti-buzón\" (contesta y cuelga al instante) o desactiva el desvío por ocupado marcando ##67# desde tu línea personal.</string>
 
@@ -137,13 +169,20 @@
     <!-- History tab -->
     <string name="stat_blocked">Bloqueadas</string>
     <string name="stat_allowed">Permitidas</string>
+    <string name="history_search_placeholder">Buscar número, contacto, SIM o motivo…</string>
+    <string name="cd_clear_search">Limpiar búsqueda</string>
+    <string name="filter_all">Todas</string>
+    <string name="btn_export_csv">Exportar CSV</string>
     <string name="btn_clear_history">Borrar historial</string>
+    <string name="btn_reset_filters">Limpiar filtros</string>
     <string name="clear_history_dialog_title">¿Borrar el historial?</string>
     <string name="clear_history_dialog_body">Se eliminarán las %1$d llamadas registradas en SimWall. Tus reglas y listas blanca/negra no se modificarán.</string>
     <string name="btn_delete_all">Borrar todo</string>
     <string name="cd_delete_history_entry">Eliminar llamada del historial</string>
     <string name="empty_history_title">Aún no hay llamadas registradas</string>
     <string name="empty_history_body">Aquí verás cada llamada filtrada, si entró por tu SIM física o tu eSIM, y el motivo exacto.</string>
+    <string name="empty_history_filtered_title">Sin llamadas que coincidan</string>
+    <string name="empty_history_filtered_body">Prueba limpiando la búsqueda o eligiendo otra SIM o filtro.</string>
     <string name="outcome_allowed">Permitida</string>
     <string name="outcome_blocked">Bloqueada</string>
     <string name="outcome_anti_voicemail">Colgada (anti-buzón)</string>
@@ -214,10 +253,14 @@
     <string name="method_no_slot_signal">Sin señal de slot</string>
 
     <!-- About & Changelog -->
-    <string name="release_date_current">26 dic 2026</string>
+    <string name="release_date_current">27 dic 2026</string>
+    <string name="release_date_2026_12_26">26 dic 2026</string>
     <string name="about_credits_title">Créditos</string>
     <string name="about_privacy_line">100% local en tu dispositivo • Sin anuncios ni rastreo</string>
     <string name="about_changelog_title">Historial de cambios</string>
+    <string name="cl_140_1">Pausa temporal rápida (30 min, 1 h, 2 h) con reanudación automática, más botón en Ajustes rápidos de Android para pausar o reanudar SimWall en 1 toque.</string>
+    <string name="cl_140_2">Respaldo y restauración local en JSON de reglas por SIM, horarios y listas blanca/negra, más exportación del historial a CSV UTF-8 sin permisos extra.</string>
+    <string name="cl_140_3">Buscador en vivo en el historial y filtros por resultado (Bloqueadas / Permitidas) y por línea SIM/eSIM.</string>
     <string name="cl_132_1">Nuevo acceso directo en 1 toque para ocultar la notificación fija del Monitor Multi-SIM sin detener la protección, y limpieza inmediata de alertas al desactivar notificaciones de llamadas bloqueadas.</string>
     <string name="cl_131_1">Borrado de historial mejorado: ahora puedes eliminar llamadas individuales o borrar todo el historial con confirmación.</string>
     <string name="cl_130_1">Soporte completo para inglés y español siguiendo automáticamente el idioma de tu teléfono.</string>

@@ -405,7 +405,7 @@ class DualSimMonitorService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun evaluateFallbackRinging() {
-        if (!app.repository.masterEnabled.value) return
+        if (!app.repository.isProtectionActive()) return
 
         val activeSims = app.simInspector.getActiveSims()
         if (activeSims.isEmpty()) return

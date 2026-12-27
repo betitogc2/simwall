@@ -39,19 +39,25 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.PhoneDisabled
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -79,6 +85,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +117,7 @@ import com.simguard.app.ui.theme.AppTheme
 import com.simguard.app.ui.theme.FastEaseOut
 import com.simguard.app.ui.theme.rememberReducedMotion
 import com.simguard.app.ui.theme.tactilePressScale
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -128,6 +136,7 @@ fun SimGuardScreen(
     numberRules: List<NumberRule>,
     callHistory: List<CallLogEntry>,
     masterEnabled: Boolean,
+    pausedUntilMs: Long,
     notifyOnBlocked: Boolean,
     dualSimFallbackEnabled: Boolean,
     skipSystemCallLog: Boolean,
@@ -144,6 +153,8 @@ fun SimGuardScreen(
     onOpenMonitorNotificationSettings: () -> Unit,
     onRefreshSims: () -> Unit,
     onToggleMaster: (Boolean) -> Unit,
+    onPauseForMinutes: (Int) -> Unit,
+    onResumeNow: () -> Unit,
     onToggleNotifyOnBlocked: (Boolean) -> Unit,
     onToggleDualSimFallback: (Boolean) -> Unit,
     onToggleSkipSystemCallLog: (Boolean) -> Unit,
@@ -154,6 +165,9 @@ fun SimGuardScreen(
     onRemoveNumberRule: (String) -> Unit,
     onRemoveHistoryEntry: (String) -> Unit,
     onClearHistory: () -> Unit,
+    onExportBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
+    onExportHistoryCsv: (List<CallLogEntry>) -> Unit,
     onSimulateCall: (sim: SimInfoUi, rawNumber: String, isPrivate: Boolean) -> SimulatedCallResult
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -168,11 +182,30 @@ fun SimGuardScreen(
     var prefillType by remember { mutableStateOf(NumberRuleType.WHITELIST) }
     var prefillSubId by remember { mutableStateOf<Int?>(null) }
 
+    // Auto-resume UI as soon as the temporary pause timer elapses while the app is open
+    LaunchedEffect(pausedUntilMs) {
+        if (pausedUntilMs > 0L) {
+            val remainingMs = pausedUntilMs - System.currentTimeMillis()
+            if (remainingMs > 0L) {
+                delay(remainingMs + 250L)
+            }
+            onResumeNow()
+        }
+    }
+
+    val isTemporarilyPaused = pausedUntilMs > System.currentTimeMillis()
+    val isEffectivelyActive = masterEnabled && !isTemporarilyPaused
+
     val tabs = MainTab.entries
-    val isFullyProtected = masterEnabled &&
-        hasCallScreeningRole &&
+    val isSetupComplete = hasCallScreeningRole &&
         hasRequiredPermissions &&
         isIgnoringBatteryOptimizations
+    val isFullyProtected = isEffectivelyActive && isSetupComplete
+    val statusLabel = when {
+        isFullyProtected -> stringResource(R.string.status_protected)
+        !isEffectivelyActive -> stringResource(R.string.status_paused)
+        else -> stringResource(R.string.status_setup)
+    }
 
     Scaffold(
         modifier = Modifier
@@ -208,7 +241,7 @@ fun SimGuardScreen(
                 actions = {
                     StatusPill(
                         active = isFullyProtected,
-                        label = stringResource(if (isFullyProtected) R.string.status_protected else R.string.status_setup)
+                        label = statusLabel
                     )
                     IconButton(onClick = { showAboutSheet = true }) {
                         Icon(
@@ -278,6 +311,7 @@ fun SimGuardScreen(
                     sims = sims,
                     simRules = simRules,
                     masterEnabled = masterEnabled,
+                    pausedUntilMs = pausedUntilMs,
                     notifyOnBlocked = notifyOnBlocked,
                     dualSimFallbackEnabled = dualSimFallbackEnabled,
                     skipSystemCallLog = skipSystemCallLog,
@@ -295,12 +329,16 @@ fun SimGuardScreen(
                     onOpenMonitorNotificationSettings = onOpenMonitorNotificationSettings,
                     onRefreshSims = onRefreshSims,
                     onToggleMaster = onToggleMaster,
+                    onPauseForMinutes = onPauseForMinutes,
+                    onResumeNow = onResumeNow,
                     onToggleNotifyOnBlocked = onToggleNotifyOnBlocked,
                     onToggleDualSimFallback = onToggleDualSimFallback,
                     onToggleSkipSystemCallLog = onToggleSkipSystemCallLog,
                     onToggleAllowRecentDialed = onToggleAllowRecentDialed,
                     onToggleAllowRepeatedCalls = onToggleAllowRepeatedCalls,
                     onUpdateSimRule = onUpdateSimRule,
+                    onExportBackup = onExportBackup,
+                    onRestoreBackup = onRestoreBackup,
                     onOpenSimulator = { showTestDialog = true },
                     onOpenAbout = { showAboutSheet = true }
                 )
@@ -322,7 +360,8 @@ fun SimGuardScreen(
                         showAddRuleDialog = true
                     },
                     onRemoveEntry = onRemoveHistoryEntry,
-                    onClearHistory = onClearHistory
+                    onClearHistory = onClearHistory,
+                    onExportHistoryCsv = onExportHistoryCsv
                 )
             }
         }
@@ -359,12 +398,14 @@ fun SimGuardScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LinesTabContent(
     contentPadding: PaddingValues,
     sims: List<SimInfoUi>,
     simRules: Map<Int, SimRule>,
     masterEnabled: Boolean,
+    pausedUntilMs: Long,
     notifyOnBlocked: Boolean,
     dualSimFallbackEnabled: Boolean,
     skipSystemCallLog: Boolean,
@@ -382,17 +423,26 @@ private fun LinesTabContent(
     onOpenMonitorNotificationSettings: () -> Unit,
     onRefreshSims: () -> Unit,
     onToggleMaster: (Boolean) -> Unit,
+    onPauseForMinutes: (Int) -> Unit,
+    onResumeNow: () -> Unit,
     onToggleNotifyOnBlocked: (Boolean) -> Unit,
     onToggleDualSimFallback: (Boolean) -> Unit,
     onToggleSkipSystemCallLog: (Boolean) -> Unit,
     onToggleAllowRecentDialed: (Boolean) -> Unit,
     onToggleAllowRepeatedCalls: (Boolean) -> Unit,
     onUpdateSimRule: (SimRule) -> Unit,
+    onExportBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
     onOpenSimulator: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = AppTheme.semantic
+    val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val isTemporarilyPaused = pausedUntilMs > System.currentTimeMillis()
+    val pausedUntilLabel = remember(pausedUntilMs) {
+        if (pausedUntilMs > 0L) timeFormatter.format(Date(pausedUntilMs)) else ""
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(
@@ -491,14 +541,125 @@ private fun LinesTabContent(
             SectionCard {
                 SettingSwitchRow(
                     icon = Icons.Rounded.Shield,
-                    iconTint = if (masterEnabled) semantic.success else colorScheme.onSurfaceVariant,
+                    iconTint = when {
+                        masterEnabled && !isTemporarilyPaused -> semantic.success
+                        masterEnabled && isTemporarilyPaused -> semantic.warning
+                        else -> colorScheme.onSurfaceVariant
+                    },
                     title = stringResource(R.string.global_protection_title),
-                    subtitle = stringResource(if (masterEnabled) R.string.global_protection_on else R.string.global_protection_off),
+                    subtitle = when {
+                        !masterEnabled -> stringResource(R.string.global_protection_off)
+                        isTemporarilyPaused -> stringResource(R.string.global_protection_paused_until, pausedUntilLabel)
+                        else -> stringResource(R.string.global_protection_on)
+                    },
                     checked = masterEnabled,
-                    checkedTrackColor = semantic.success,
-                    checkedThumbColor = semantic.onSuccess,
+                    checkedTrackColor = if (isTemporarilyPaused) semantic.warning else semantic.success,
+                    checkedThumbColor = if (isTemporarilyPaused) semantic.onWarning else semantic.onSuccess,
                     onCheckedChange = onToggleMaster
                 )
+
+                if (masterEnabled) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (isTemporarilyPaused) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = semantic.warningContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PauseCircleOutline,
+                                        contentDescription = null,
+                                        tint = semantic.onWarningContainer,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.pause_banner_title, pausedUntilLabel),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = semantic.onWarningContainer
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.pause_banner_body),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = semantic.onWarningContainer.copy(alpha = 0.88f)
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Button(
+                                    onClick = onResumeNow,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = semantic.warning,
+                                        contentColor = semantic.onWarning
+                                    ),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.heightIn(min = 40.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.btn_resume_now),
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colorScheme.surfaceContainer)
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.pause_quick_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    30 to R.string.pause_30m,
+                                    60 to R.string.pause_1h,
+                                    120 to R.string.pause_2h
+                                ).forEach { (minutes, labelRes) ->
+                                    OutlinedButton(
+                                        onClick = { onPauseForMinutes(minutes) },
+                                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 40.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                            color = colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.pause_tile_tip),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
 
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = 12.dp),
@@ -751,6 +912,77 @@ private fun LinesTabContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        // Local JSON Backup & Restore card
+        item(key = "backup_data", contentType = "settings_card") {
+            SectionCard {
+                Text(
+                    text = stringResource(R.string.backup_card_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.backup_card_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onExportBackup,
+                        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.55f)),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Upload,
+                            contentDescription = null,
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.btn_export_backup),
+                            color = colorScheme.primary,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onRestoreBackup,
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = null,
+                            tint = colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.btn_restore_backup),
+                            color = colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
 
@@ -1385,21 +1617,64 @@ private fun ListsTabContent(
     }
 }
 
+private enum class HistoryOutcomeFilter {
+    ALL, BLOCKED, ALLOWED
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryTabContent(
     contentPadding: PaddingValues,
     history: List<CallLogEntry>,
     onQuickAddRule: (number: String, type: NumberRuleType, subId: Int?) -> Unit,
     onRemoveEntry: (String) -> Unit,
-    onClearHistory: () -> Unit
+    onClearHistory: () -> Unit,
+    onExportHistoryCsv: (List<CallLogEntry>) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = AppTheme.semantic
 
-    val blockedCount = remember(history) { history.count { it.outcome != CallOutcome.ALLOWED } }
-    val allowedCount = remember(history) { history.count { it.outcome == CallOutcome.ALLOWED } }
-    val dateFormatter = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var outcomeFilter by remember { mutableStateOf(HistoryOutcomeFilter.ALL) }
+    var selectedSimLabel by remember { mutableStateOf<String?>(null) }
     var showClearConfirm by remember { mutableStateOf(false) }
+
+    val distinctSimLabels = remember(history) {
+        history.map { it.simLabel }.filter { it.isNotBlank() }.distinct()
+    }
+    // Reset selectedSimLabel if that SIM is no longer present in history
+    val activeSimFilter = selectedSimLabel?.takeIf { it in distinctSimLabels }
+
+    val filteredHistory = remember(history, searchQuery, outcomeFilter, activeSimFilter) {
+        val q = searchQuery.trim().lowercase(Locale.getDefault())
+        val qDigits = q.filter { it.isDigit() }
+        history.filter { entry ->
+            val matchesOutcome = when (outcomeFilter) {
+                HistoryOutcomeFilter.ALL -> true
+                HistoryOutcomeFilter.BLOCKED -> entry.outcome != CallOutcome.ALLOWED
+                HistoryOutcomeFilter.ALLOWED -> entry.outcome == CallOutcome.ALLOWED
+            }
+            val matchesSim = activeSimFilter == null || entry.simLabel == activeSimFilter
+            val matchesQuery = if (q.isEmpty()) {
+                true
+            } else {
+                entry.phoneNumber.lowercase(Locale.getDefault()).contains(q) ||
+                    (qDigits.length >= 3 && entry.phoneNumber.filter { it.isDigit() }.contains(qDigits)) ||
+                    (entry.contactName?.lowercase(Locale.getDefault())?.contains(q) == true) ||
+                    entry.simLabel.lowercase(Locale.getDefault()).contains(q) ||
+                    entry.reason.lowercase(Locale.getDefault()).contains(q)
+            }
+            matchesOutcome && matchesSim && matchesQuery
+        }
+    }
+
+    val hasActiveFilters = searchQuery.isNotBlank() ||
+        outcomeFilter != HistoryOutcomeFilter.ALL ||
+        activeSimFilter != null
+
+    val blockedCount = remember(filteredHistory) { filteredHistory.count { it.outcome != CallOutcome.ALLOWED } }
+    val allowedCount = remember(filteredHistory) { filteredHistory.count { it.outcome == CallOutcome.ALLOWED } }
+    val dateFormatter = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
 
     Column(
         modifier = Modifier
@@ -1429,12 +1704,137 @@ private fun HistoryTabContent(
         }
 
         if (history.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.history_search_placeholder),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        tint = colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cd_clear_search),
+                                tint = colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FilterChip(
+                    selected = outcomeFilter == HistoryOutcomeFilter.ALL,
+                    onClick = { outcomeFilter = HistoryOutcomeFilter.ALL },
+                    label = { Text(stringResource(R.string.filter_all)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = colorScheme.primaryContainer,
+                        selectedLabelColor = colorScheme.onPrimaryContainer
+                    )
+                )
+                FilterChip(
+                    selected = outcomeFilter == HistoryOutcomeFilter.BLOCKED,
+                    onClick = { outcomeFilter = HistoryOutcomeFilter.BLOCKED },
+                    label = { Text(stringResource(R.string.stat_blocked)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = colorScheme.errorContainer,
+                        selectedLabelColor = colorScheme.onErrorContainer
+                    )
+                )
+                FilterChip(
+                    selected = outcomeFilter == HistoryOutcomeFilter.ALLOWED,
+                    onClick = { outcomeFilter = HistoryOutcomeFilter.ALLOWED },
+                    label = { Text(stringResource(R.string.stat_allowed)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = semantic.successContainer,
+                        selectedLabelColor = semantic.onSuccessContainer
+                    )
+                )
+            }
+
+            if (distinctSimLabels.size > 1) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FilterChip(
+                        selected = activeSimFilter == null,
+                        onClick = { selectedSimLabel = null },
+                        label = { Text(stringResource(R.string.all_lines)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = colorScheme.secondaryContainer,
+                            selectedLabelColor = colorScheme.onSecondaryContainer
+                        )
+                    )
+                    distinctSimLabels.forEach { simLabel ->
+                        FilterChip(
+                            selected = activeSimFilter == simLabel,
+                            onClick = {
+                                selectedSimLabel = if (activeSimFilter == simLabel) null else simLabel
+                            },
+                            label = {
+                                Text(
+                                    text = simLabel,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colorScheme.secondaryContainer,
+                                selectedLabelColor = colorScheme.onSecondaryContainer
+                            )
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.End
+                    .padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                TextButton(
+                    onClick = { onExportHistoryCsv(filteredHistory) },
+                    enabled = filteredHistory.isNotEmpty()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Download,
+                        contentDescription = null,
+                        tint = if (filteredHistory.isNotEmpty()) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.btn_export_csv),
+                        color = if (filteredHistory.isNotEmpty()) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+
                 TextButton(onClick = { showClearConfirm = true }) {
                     Icon(
                         imageVector = Icons.Rounded.Delete,
@@ -1483,13 +1883,58 @@ private fun HistoryTabContent(
                     )
                 }
             }
+        } else if (filteredHistory.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = contentPadding.calculateBottomPadding()),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(40.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.empty_history_filtered_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.empty_history_filtered_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+                    )
+                    if (hasActiveFilters) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TextButton(
+                            onClick = {
+                                searchQuery = ""
+                                outcomeFilter = HistoryOutcomeFilter.ALL
+                                selectedSimLabel = null
+                            }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.btn_reset_filters),
+                                color = colorScheme.primary,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                }
+            }
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 20.dp)
             ) {
                 items(
-                    items = history,
+                    items = filteredHistory,
                     key = { it.id },
                     contentType = { "call_log" }
                 ) { entry ->

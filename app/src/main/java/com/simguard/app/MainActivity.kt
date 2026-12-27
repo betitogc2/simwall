@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,12 +20,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import com.simguard.app.domain.BackupParseResult
+import com.simguard.app.domain.CallLogEntry
 import com.simguard.app.domain.SimInfoUi
+import com.simguard.app.domain.SimWallBackupCodec
 import com.simguard.app.telecom.DualSimMonitorService
 import com.simguard.app.ui.SimGuardScreen
 import com.simguard.app.ui.fromContext
+import com.simguard.app.ui.localizedLabel
 import com.simguard.app.ui.localizedTitle
 import com.simguard.app.ui.theme.SimGuardTheme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
@@ -36,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private var isIgnoringBatteryOptimizations by mutableStateOf(true)
     private var isMonitorNotificationHidden by mutableStateOf(false)
     private var askedPermissionsOnce = false
+    private var pendingCsvEntries: List<CallLogEntry> = emptyList()
 
     private val roleLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -58,6 +67,99 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val exportBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            val json = app.repository.exportBackupJson()
+            contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(json.toByteArray(Charsets.UTF_8))
+                stream.flush()
+            } ?: error("OutputStream unavailable")
+        }.onSuccess {
+            Toast.makeText(this, getString(R.string.toast_backup_saved), Toast.LENGTH_SHORT).show()
+        }.onFailure { err ->
+            Toast.makeText(
+                this,
+                getString(R.string.toast_backup_error, err.localizedMessage ?: "I/O"),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private val importBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val raw = runCatching {
+            contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+        }.getOrNull()
+        if (raw == null) {
+            Toast.makeText(this, getString(R.string.toast_backup_error, "I/O"), Toast.LENGTH_LONG).show()
+            return@registerForActivityResult
+        }
+        when (val result = app.repository.importBackupJson(raw)) {
+            is BackupParseResult.Success -> {
+                refreshSystemState()
+                syncMonitorService()
+                Toast.makeText(
+                    this,
+                    getString(
+                        R.string.toast_backup_restored,
+                        result.data.simRules.size,
+                        result.data.numberRules.size
+                    ),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            is BackupParseResult.Error -> {
+                Toast.makeText(
+                    this,
+                    getString(R.string.toast_backup_error, result.message),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private val exportCsvLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        val entries = pendingCsvEntries
+        pendingCsvEntries = emptyList()
+        if (uri == null || entries.isEmpty()) return@registerForActivityResult
+        runCatching {
+            val headers = listOf(
+                getString(R.string.csv_header_date),
+                getString(R.string.csv_header_number),
+                getString(R.string.csv_header_contact),
+                getString(R.string.csv_header_line),
+                getString(R.string.csv_header_outcome),
+                getString(R.string.csv_header_reason),
+                getString(R.string.csv_header_method)
+            )
+            val csv = SimWallBackupCodec.exportHistoryCsv(
+                entries = entries,
+                headers = headers,
+                outcomeLabel = { it.localizedLabel(this) },
+                locale = Locale.getDefault()
+            )
+            contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(csv.toByteArray(Charsets.UTF_8))
+                stream.flush()
+            } ?: error("OutputStream unavailable")
+        }.onSuccess {
+            Toast.makeText(
+                this,
+                getString(R.string.toast_csv_saved, entries.size),
+                Toast.LENGTH_SHORT
+            ).show()
+        }.onFailure {
+            Toast.makeText(this, getString(R.string.toast_csv_error), Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Automatic edge-to-edge adapts status & navigation bar icon contrast to light/dark system theme
@@ -77,6 +179,7 @@ class MainActivity : ComponentActivity() {
                 val numberRules by app.repository.numberRules.collectAsState()
                 val callHistory by app.repository.callHistory.collectAsState()
                 val masterEnabled by app.repository.masterEnabled.collectAsState()
+                val pausedUntilMs by app.repository.pausedUntilMs.collectAsState()
                 val notifyOnBlocked by app.repository.notifyOnBlocked.collectAsState()
                 val dualSimFallbackEnabled by app.repository.dualSimFallbackEnabled.collectAsState()
                 val skipSystemCallLog by app.repository.skipSystemCallLog.collectAsState()
@@ -90,6 +193,7 @@ class MainActivity : ComponentActivity() {
                     numberRules = numberRules,
                     callHistory = callHistory,
                     masterEnabled = masterEnabled,
+                    pausedUntilMs = pausedUntilMs,
                     notifyOnBlocked = notifyOnBlocked,
                     dualSimFallbackEnabled = dualSimFallbackEnabled,
                     skipSystemCallLog = skipSystemCallLog,
@@ -107,6 +211,13 @@ class MainActivity : ComponentActivity() {
                     onRefreshSims = { refreshSystemState() },
                     onToggleMaster = { enabled ->
                         app.repository.setMasterEnabled(enabled)
+                        syncMonitorService()
+                    },
+                    onPauseForMinutes = { minutes ->
+                        app.repository.pauseForMinutes(minutes)
+                    },
+                    onResumeNow = {
+                        app.repository.resumeNow()
                         syncMonitorService()
                     },
                     onToggleNotifyOnBlocked = { enabled ->
@@ -145,6 +256,22 @@ class MainActivity : ComponentActivity() {
                     },
                     onClearHistory = {
                         app.repository.clearCallHistory()
+                    },
+                    onExportBackup = {
+                        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+                        exportBackupLauncher.launch("simwall-backup-$stamp.json")
+                    },
+                    onRestoreBackup = {
+                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    },
+                    onExportHistoryCsv = { entries ->
+                        if (entries.isEmpty()) {
+                            Toast.makeText(this, getString(R.string.toast_csv_empty), Toast.LENGTH_SHORT).show()
+                        } else {
+                            pendingCsvEntries = entries
+                            val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+                            exportCsvLauncher.launch("simwall-history-$stamp.csv")
+                        }
                     },
                     onSimulateCall = { sim, rawNumber, isPrivate ->
                         val contactMatch = if (isPrivate) {
@@ -213,6 +340,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshSystemState() {
+        app.repository.isTemporarilyPaused()
         val roleManager = getSystemService(Context.ROLE_SERVICE) as RoleManager
         hasCallScreeningRole = roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
 

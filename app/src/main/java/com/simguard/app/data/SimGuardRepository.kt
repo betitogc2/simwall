@@ -2,6 +2,7 @@ package com.simguard.app.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.simguard.app.domain.BackupParseResult
 import com.simguard.app.domain.BlockAction
 import com.simguard.app.domain.CallLogEntry
 import com.simguard.app.domain.CallOutcome
@@ -12,6 +13,9 @@ import com.simguard.app.domain.PhoneNumberMatcher
 import com.simguard.app.domain.SimInfoUi
 import com.simguard.app.domain.SimRule
 import com.simguard.app.domain.SimSchedule
+import com.simguard.app.domain.SimWallBackupCodec
+import com.simguard.app.domain.SimWallBackupData
+import com.simguard.app.tile.SimWallTileService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,13 +25,17 @@ import java.util.UUID
 
 class SimGuardRepository(context: Context) {
 
-    private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences(
+    private val appContext = context.applicationContext
+    private val prefs: SharedPreferences = appContext.getSharedPreferences(
         PREFS_NAME,
         Context.MODE_PRIVATE
     )
 
     private val _masterEnabled = MutableStateFlow(prefs.getBoolean(KEY_MASTER_ENABLED, true))
     val masterEnabled: StateFlow<Boolean> = _masterEnabled.asStateFlow()
+
+    private val _pausedUntilMs = MutableStateFlow(prefs.getLong(KEY_PAUSED_UNTIL_MS, 0L))
+    val pausedUntilMs: StateFlow<Long> = _pausedUntilMs.asStateFlow()
 
     private val _notifyOnBlocked = MutableStateFlow(prefs.getBoolean(KEY_NOTIFY_BLOCKED, true))
     val notifyOnBlocked: StateFlow<Boolean> = _notifyOnBlocked.asStateFlow()
@@ -54,8 +62,52 @@ class SimGuardRepository(context: Context) {
     val callHistory: StateFlow<List<CallLogEntry>> = _callHistory.asStateFlow()
 
     fun setMasterEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_MASTER_ENABLED, enabled).apply()
+        val editor = prefs.edit().putBoolean(KEY_MASTER_ENABLED, enabled)
+        if (enabled && _pausedUntilMs.value > 0L) {
+            editor.putLong(KEY_PAUSED_UNTIL_MS, 0L)
+            _pausedUntilMs.value = 0L
+        }
+        editor.apply()
         _masterEnabled.value = enabled
+        SimWallTileService.requestRefresh(appContext)
+    }
+
+    fun pauseForMinutes(minutes: Int, nowMs: Long = System.currentTimeMillis()) {
+        val safeMinutes = minutes.coerceIn(1, 24 * 60)
+        val untilMs = nowMs + safeMinutes * 60_000L
+        prefs.edit()
+            .putBoolean(KEY_MASTER_ENABLED, true)
+            .putLong(KEY_PAUSED_UNTIL_MS, untilMs)
+            .apply()
+        _masterEnabled.value = true
+        _pausedUntilMs.value = untilMs
+        SimWallTileService.requestRefresh(appContext)
+    }
+
+    fun resumeNow() {
+        prefs.edit()
+            .putBoolean(KEY_MASTER_ENABLED, true)
+            .putLong(KEY_PAUSED_UNTIL_MS, 0L)
+            .apply()
+        _masterEnabled.value = true
+        _pausedUntilMs.value = 0L
+        SimWallTileService.requestRefresh(appContext)
+    }
+
+    fun isTemporarilyPaused(nowMs: Long = System.currentTimeMillis()): Boolean {
+        val until = _pausedUntilMs.value
+        if (until <= 0L) return false
+        if (nowMs >= until) {
+            prefs.edit().putLong(KEY_PAUSED_UNTIL_MS, 0L).apply()
+            _pausedUntilMs.value = 0L
+            SimWallTileService.requestRefresh(appContext)
+            return false
+        }
+        return true
+    }
+
+    fun isProtectionActive(nowMs: Long = System.currentTimeMillis()): Boolean {
+        return _masterEnabled.value && !isTemporarilyPaused(nowMs)
     }
 
     fun setNotifyOnBlocked(enabled: Boolean) {
@@ -81,6 +133,56 @@ class SimGuardRepository(context: Context) {
     fun setAllowRepeatedCalls(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_ALLOW_REPEATED_CALLS, enabled).apply()
         _allowRepeatedCalls.value = enabled
+    }
+
+    fun exportBackupJson(): String {
+        val data = SimWallBackupData(
+            exportedAtMs = System.currentTimeMillis(),
+            masterEnabled = _masterEnabled.value,
+            notifyOnBlocked = _notifyOnBlocked.value,
+            dualSimFallbackEnabled = _dualSimFallbackEnabled.value,
+            skipSystemCallLog = _skipSystemCallLog.value,
+            allowRecentDialed = _allowRecentDialed.value,
+            allowRepeatedCalls = _allowRepeatedCalls.value,
+            simRules = _simRules.value.values.sortedBy { it.subscriptionId },
+            numberRules = _numberRules.value
+        )
+        return SimWallBackupCodec.encodeBackupJson(data)
+    }
+
+    fun importBackupJson(rawJson: String): BackupParseResult {
+        val parsed = SimWallBackupCodec.decodeBackupJson(rawJson)
+        if (parsed is BackupParseResult.Success) {
+            val d = parsed.data
+            prefs.edit()
+                .putBoolean(KEY_MASTER_ENABLED, d.masterEnabled)
+                .putLong(KEY_PAUSED_UNTIL_MS, 0L)
+                .putBoolean(KEY_NOTIFY_BLOCKED, d.notifyOnBlocked)
+                .putBoolean(KEY_FALLBACK_ENABLED, d.dualSimFallbackEnabled)
+                .putBoolean(KEY_SKIP_SYSTEM_CALL_LOG, d.skipSystemCallLog)
+                .putBoolean(KEY_ALLOW_RECENT_DIALED, d.allowRecentDialed)
+                .putBoolean(KEY_ALLOW_REPEATED_CALLS, d.allowRepeatedCalls)
+                .apply()
+
+            _masterEnabled.value = d.masterEnabled
+            _pausedUntilMs.value = 0L
+            _notifyOnBlocked.value = d.notifyOnBlocked
+            _dualSimFallbackEnabled.value = d.dualSimFallbackEnabled
+            _skipSystemCallLog.value = d.skipSystemCallLog
+            _allowRecentDialed.value = d.allowRecentDialed
+            _allowRepeatedCalls.value = d.allowRepeatedCalls
+
+            if (d.simRules.isNotEmpty()) {
+                val merged = _simRules.value.toMutableMap()
+                d.simRules.forEach { merged[it.subscriptionId] = it }
+                saveSimRules(merged)
+                _simRules.value = merged
+            }
+            saveNumberRules(d.numberRules)
+            _numberRules.value = d.numberRules
+            SimWallTileService.requestRefresh(appContext)
+        }
+        return parsed
     }
 
     fun recordEmergencyCallTimestamp(nowMs: Long = System.currentTimeMillis()) {
@@ -358,6 +460,7 @@ class SimGuardRepository(context: Context) {
     companion object {
         private const val PREFS_NAME = "simguard_prefs"
         private const val KEY_MASTER_ENABLED = "master_enabled"
+        private const val KEY_PAUSED_UNTIL_MS = "paused_until_ms"
         private const val KEY_NOTIFY_BLOCKED = "notify_on_blocked"
         private const val KEY_FALLBACK_ENABLED = "dual_sim_fallback_enabled"
         private const val KEY_SKIP_SYSTEM_CALL_LOG = "skip_system_call_log"

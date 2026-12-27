@@ -44,28 +44,33 @@ private data class ChangelogRelease(
 
 private val SimWallChangelog = listOf(
     ChangelogRelease(
-        version = "v1.3.2",
+        version = "v1.4.0",
         dateRes = R.string.release_date_current,
+        highlightResIds = listOf(R.string.cl_140_1, R.string.cl_140_2, R.string.cl_140_3)
+    ),
+    ChangelogRelease(
+        version = "v1.3.2",
+        dateRes = R.string.release_date_2026_12_26,
         highlightResIds = listOf(R.string.cl_132_1)
     ),
     ChangelogRelease(
         version = "v1.3.1",
-        dateRes = R.string.release_date_current,
+        dateRes = R.string.release_date_2026_12_26,
         highlightResIds = listOf(R.string.cl_131_1)
     ),
     ChangelogRelease(
         version = "v1.3.0",
-        dateRes = R.string.release_date_current,
+        dateRes = R.string.release_date_2026_12_26,
         highlightResIds = listOf(R.string.cl_130_1)
     ),
     ChangelogRelease(
         version = "v1.2.1",
-        dateRes = R.string.release_date_current,
+        dateRes = R.string.release_date_2026_12_26,
         highlightResIds = listOf(R.string.cl_121_1, R.string.cl_121_2)
     ),
     ChangelogRelease(
         version = "v1.2.0",
-        dateRes = R.string.release_date_current,
+        dateRes = R.string.release_date_2026_12_26,
         highlightResIds = listOf(
             R.string.cl_120_1,
             R.string.cl_120_2,
@@ -75,32 +80,32 @@ private val SimWallChangelog = listOf(
     ),
     ChangelogRelease(
         version = "v1.1.2",
-        dateRes = R.string.release_date_current,
+        dateRes = R.string.release_date_2026_12_26,
         highlightResIds = listOf(R.string.cl_112_1, R.string.cl_112_2, R.string.cl_112_3)
     ),
     ChangelogRelease(
         version = "v1.1.1",
-        dateRes = R.string.release_date_current,
+        dateRes = R.string.release_date_2026_12_26,
         highlightResIds = listOf(R.string.cl_111_1, R.string.cl_111_2, R.string.cl_111_3)
     ),
     ChangelogRelease(
         version = "v1.1.0",
-        dateRes = R.string.release_date_current,
+        dateRes = R.string.release_date_2026_12_26,
         highlightResIds = listOf(R.string.cl_110_1, R.string.cl_110_2, R.string.cl_110_3)
     ),
     ChangelogRelease(
         version = "v1.0.1",
-        dateRes = R.string.release_date_current,
+        dateRes = R.string.release_date_2026_12_26,
         highlightResIds = listOf(R.string.cl_101_1)
     ),
     ChangelogRelease(
         version = "v1.0.0",
-        dateRes = R.string.release_date_current,
+        dateRes = R.string.release_date_2026_12_26,
         highlightResIds = listOf(R.string.cl_100_1)
     )
 )
 
-const val SIMWALL_VERSION_LABEL = "v1.3.2"
+const val SIMWALL_VERSION_LABEL = "v1.4.0"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

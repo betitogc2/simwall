@@ -54,7 +54,7 @@ class SimGuardCallScreeningService : CallScreeningService() {
             return
         }
 
-        if (!repo.masterEnabled.value) {
+        if (!repo.isProtectionActive()) {
             respondAllow(callDetails)
             return
         }
